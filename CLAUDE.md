@@ -1,0 +1,15 @@
+# 殭屍之王 — 給 Claude 的工作規則
+
+用戶會在不同電腦開發，每台都有自己的 Claude。以下規則每台都要照做。
+
+## 同步
+- **開工前**：`git fetch`，切到 `dev` 並拉到最新（`git checkout dev && git pull`）。
+- **每次改完**：commit 後 push 到 `dev`。
+- **不要直接 push `main`**：用戶說「上版／部署」才把 `dev` 合併進 `main` 並 push。
+
+## 每輪改動
+- 寫進 `DEVELOPMENT_LOG.md`「第 N 輪」：需求原文、做法、驗證。N 接在檔案裡最大的輪數後面。
+- 數值集中在 `js/data.js`；平衡調整後用無頭瀏覽器跑純模擬（`Z.battle.start` + `Z.battle.step`）看勝率。
+- three.js 用 `vendor/three.min.js`（r159 UMD，免 build、可直接開 `index.html`）；不要改成需要 build 的寫法，除非用戶同意。
+- 不用外部圖片素材，模型用方塊拼、文字用 CanvasTexture。
+- 用無頭瀏覽器（puppeteer，需 `--use-angle=swiftshader`）實際載入 `index.html` 驗證，沒有 page error 才算完成。

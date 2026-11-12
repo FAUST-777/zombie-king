@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14171d">
+<title>殭屍之王</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="brand">殭屍之王 <small>ZOMBIE KING</small></div>
+    <div class="res"><span class="flesh">血肉 <b id="flesh">0</b></span><span>軍團 <b id="armyCount">0</b> 隻</span></div>
+    <button data-screen="lair">巢穴整備</button>
+  </header>
+  <main>
+    <div id="view">
+      <div id="hud" hidden></div>
+      <div id="hint" hidden>拖曳旋轉・右鍵／Shift 拖曳平移・滾輪縮放・點地面指揮殭屍王</div>
+      <div id="toast" hidden></div>
+    </div>
+    <aside id="side"></aside>
+  </main>
+</div>
+<div id="modal" hidden><div class="mbox" id="modalBody"></div></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/world.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/render.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
