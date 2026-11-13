@@ -86,16 +86,18 @@
     const v = w.k[l][z * W + x];
     return v === GROUND || v === FLOOR || v === BAR;
   }
-  function stepCost(w, l, x, z) {
+  function stepCost(w, l, x, z, cheapBar) {
     const v = w.k[l][z * W + x];
     if (v !== BAR) return 1;
     const b = w.barriers[w.bar[l][z * W + x]];
     if (b.hp <= 0) return b.kind === 'window' ? 1.6 : 1;
+    if (cheapBar) return 2.5; // 破牆者：一下就破
     return b.kind === 'window' ? 6 + b.hp / 30 : 4 + b.hp / 45;
   }
 
   // Dijkstra 距離場：sources = 節點 index（或 [index, 起始成本]）陣列；回傳 Float32Array
-  Z.field = function (w, sources) {
+  Z.field = function (w, sources, opt) {
+    const cheap = !!(opt && opt.cheapBar);
     const N = 2 * W * W, dist = new Float32Array(N).fill(Infinity);
     const heap = []; // [d, i]
     const push = (d, i) => { heap.push([d, i]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
@@ -106,7 +108,7 @@
       if (d > dist[i]) continue;
       const l = i >= W * W ? 1 : 0, r = i - l * W * W, x = r % W, z = (r - x) / W;
       // 成本算在「從鄰居走進 i」：鄰居 n 到 i 的成本 = stepCost(i)
-      const ci = stepCost(w, l, x, z);
+      const ci = stepCost(w, l, x, z, cheap);
       for (const [dx, dz] of DIRS) {
         const nx = x + dx, nz = z + dz;
         if (!passable(w, l, nx, nz)) continue;

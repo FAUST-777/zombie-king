@@ -96,10 +96,10 @@
       g.add(h.box(3.0, 2.2, 2.0, 0x8b95a5, 0, 1.1, -0.6));
       g.add(h.box(3.3, 0.18, 2.3, 0x4a5262, 0, 2.28, -0.6));
       g.add(h.box(0.8, 1.4, 0.06, 0x5a3a26, 0, 0.7, 0.42));
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: h.textTexture('職訓局', { bg: '#1f3f8f', color: '#ffffff', w: 512, h: 128, size: 92 }) }));
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.55), new THREE.MeshBasicMaterial({ map: h.textTexture(Z.ln('jobcenter'), { bg: '#1f3f8f', color: '#ffffff', w: 512, h: 128, size: 92 }) }));
       sign.position.set(0, 1.85, 0.42); g.add(sign);
       // 黑板：轉職路線
-      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshBasicMaterial({ map: h.textTexture('行屍→？', { bg: '#1d3a2a', color: '#e8ffe0', w: 256, h: 160, size: 52 }) }));
+      const board = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.8), new THREE.MeshBasicMaterial({ map: h.textTexture(Z.t('lair.board'), { bg: '#1d3a2a', color: '#e8ffe0', w: 256, h: 160, size: 52 }) }));
       board.position.set(1.15, 1.0, 0.75); board.rotation.y = -0.3; g.add(board);
       g.add(h.box(0.06, 1.0, 0.06, 0x5a3a26, 1.15, 0.5, 0.78));
       // 排隊等轉職的行屍
@@ -157,7 +157,7 @@
       g.position.set(p.x, 0, p.z); g.rotation.y = Math.atan2(-p.x, -p.z);
       g.add(h.box(4.4, 0.14, 4.4, lv ? 0x4a4238 : 0x3a332b, 0, 0.07, 0, { noShadow: true }));
       if (lv) B[k](g, lv, h); else emptyPlot(g, h);
-      const lb = h.label(lv ? `${L.name} Lv${lv}` : `空地・可建 ${L.name}`, lv >= L.max ? '#ffd34d' : lv ? '#e6ffd0' : '#9aa0aa', 0.95);
+      const lb = h.label(lv ? `${Z.ln(k)} Lv${lv}` : Z.t('lair.plot', { name: Z.ln(k) }), lv >= L.max ? '#ffd34d' : lv ? '#e6ffd0' : '#9aa0aa', 0.95);
       lb.position.set(0, 3.6, 0); g.add(lb);
       g0.add(g); plots[k] = { g, p };
     });

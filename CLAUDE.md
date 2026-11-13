@@ -13,3 +13,9 @@
 - three.js 用 `vendor/three.min.js`（r159 UMD，免 build、可直接開 `index.html`）；不要改成需要 build 的寫法，除非用戶同意。
 - 不用外部圖片素材，模型用方塊拼、文字用 CanvasTexture。
 - 用無頭瀏覽器（puppeteer，需 `--use-angle=swiftshader`）實際載入 `index.html` 驗證，沒有 page error 才算完成。
+
+## 文字與音樂
+- 畫面上的文字一律用 `Z.t('key')`，字串放 `lang/zh-TW.js`（主語言）和 `lang/en.js`；名稱／說明也從這裡讀（`data.js` 的 name/desc 只是備註）。
+- 改完繁中跑 `tools/make-zh-cn.sh` 重新產生 `lang/zh-CN.js`（不要手改）；英文要自己補。
+- 戰況日誌存 key＋參數，顯示時才翻譯。
+- 背景音樂在 `js/bgm.js`，全部程式合成、不要放音檔。

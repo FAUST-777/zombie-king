@@ -116,3 +116,21 @@ table.guns small { color: var(--muted); margin-left: 4px; }
   #hud { gap: 10px; font-size: 12px; }
   #hint { display: none; }
 }
+
+/* 系統設定 */
+#btnSet { white-space: nowrap; }
+.sgroup { border-top: 1px solid var(--line); padding: 10px 0; }
+.slabel { font-weight: bold; margin-bottom: 6px; }
+.sgroup .wrow { margin: 0; }
+.sgroup input[type=range] { flex: 1; min-width: 80px; accent-color: var(--toxic); }
+.sgroup input[type=password] { flex: 1; min-width: 0; background: #1a1e26; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font: inherit; }
+.sw { display: flex; align-items: center; gap: 4px; }
+a.donate { display: inline-block; background: #c0396b; color: #fff; text-decoration: none; border-radius: 6px; padding: 7px 14px; font-weight: bold; }
+a.donate:hover { background: #d84a7e; }
+.mbox { max-height: calc(100dvh - 32px); overflow-y: auto; }
+/* 殭屍王等級 */
+.klv { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.klv .big { font-size: 22px; color: var(--gold); }
+.xp { flex: 1; min-width: 120px; height: 8px; background: #3a4150; border-radius: 4px; overflow: hidden; }
+.xp i { display: block; height: 100%; background: var(--gold); }
+.tbl { overflow-x: auto; }

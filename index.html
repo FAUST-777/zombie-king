@@ -10,9 +10,10 @@
 <body>
 <div id="app">
   <header class="top">
-    <div class="brand">殭屍之王 <small>ZOMBIE KING</small></div>
-    <div class="res"><span class="flesh">血肉 <b id="flesh">0</b></span><span>軍團 <b id="armyCount">0</b> 隻</span></div>
-    <button data-screen="lair">巢穴整備</button>
+    <div class="brand" id="brand">殭屍之王 <small>ZOMBIE KING</small></div>
+    <div class="res" id="res"></div>
+    <button id="btnLair" data-screen="lair"></button>
+    <button id="btnSet"></button>
   </header>
   <main>
     <div id="view">
@@ -26,11 +27,16 @@
 <div id="modal" hidden><div class="mbox" id="modalBody"></div></div>
 
 <script src="vendor/three.min.js"></script>
+<script src="js/i18n.js"></script>
+<script src="lang/zh-TW.js"></script>
+<script src="lang/en.js"></script>
+<script src="lang/zh-CN.js"></script>
 <script src="js/data.js"></script>
 <script src="js/world.js"></script>
 <script src="js/battle.js"></script>
 <script src="js/render.js"></script>
 <script src="js/lair.js"></script>
+<script src="js/bgm.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

@@ -22,7 +22,16 @@ window.Z = window.Z || {};
     brute: { name: '狂暴屍王', desc: '近戰坦克：血最厚、咬最痛，可以衝第一個扛子彈', hp: 3600, speed: 2.6, bite: 55, barrier: 70 },
     toxic: { name: '劇毒屍王', desc: '遠程職業：射程 11 的強力感染酸液，躲在後面也能感染', hp: 2200, speed: 2.4, bite: 35, barrier: 30, range: 11, spit: 70, spitCd: 1.6 },
     herald: { name: '號令屍王', desc: '光環：附近 6 格殭屍攻擊 +30%、每秒回血 2%', hp: 2600, speed: 2.5, bite: 45, barrier: 40, aura: 6 },
+    breaker: { name: '破牆者', desc: '一拳拆門：門窗打一下就破（蓄力 0.5 秒），但血量、速度、咬人都偏弱', hp: 1700, speed: 2.3, bite: 24, barrier: 0, breaker: 0.5 },
   };
+  Z.KING_ORDER = ['brute', 'toxic', 'herald', 'breaker'];
+  // 殭屍王等級：出征拿經驗，也可以花血肉餵食；每級能力微幅提升
+  Z.KING_MAX = 30;
+  Z.kingXpNeed = lv => 60 + 40 * lv;
+  Z.KING_LV = { hp: 0.03, dmg: 0.02, speed: 0.005 };   // 每升 1 級：HP +3%、咬人／拆門／酸液 +2%、速度 +0.5%
+  Z.KING_FEED = { cost: 60, xp: 50 };                   // 餵食一次
+  // 出征經驗：有帶殭屍王才拿得到
+  Z.kingXpGain = (r, levelIdx) => 20 + r.conv * 6 + r.kingConv * 10 + (r.win ? 40 * (levelIdx + 1) : 0);
 
   // ---- 人類槍械 ----（彈夾、換彈時間、命中率、卡彈機率）
   Z.WEAPONS = {
@@ -77,6 +86,9 @@ window.Z = window.Z || {};
       gunners: [['rifle', 'balc1'], ['sniper', 'balc2'], ['smg', 'winF1'], ['smg', 'winF2'], ['shotgun', 'backdoor'], ['pistol', 'winL'], ['rifle', 'up1'], ['smg', 'winR'], ['shotgun', 'winB1']],
     },
   ];
+
+  Z.DONATE_URL = 'https://www.paypal.com/paypalme/doge9687';
+  Z.SECRET = { '7777777': 99999 };  // 神秘模式：密碼 → 血肉
 
   Z.START = { flesh: 150, army: { walker: 10, runner: 3, tank: 1, bomber: 2, spitter: 1 }, king: 'brute' };
   Z.TIME_LIMIT = 300; // 每場進攻最多幾秒

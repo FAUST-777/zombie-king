@@ -31,7 +31,10 @@
     const c = document.createElement('canvas'); c.width = o.w || 512; c.height = o.h || 96;
     const x = c.getContext('2d');
     if (o.bg) { x.fillStyle = o.bg; x.fillRect(0, 0, c.width, c.height); }
-    x.font = `bold ${o.size || 56}px "PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
+    let size = o.size || 56;
+    const font = () => `bold ${size}px "PingFang TC","PingFang SC","Noto Sans TC","Microsoft JhengHei",sans-serif`;
+    x.font = font();
+    while (size > 14 && x.measureText(text).width > c.width - 24) { size -= 2; x.font = font(); } // 字太長就縮小，不要被切掉
     x.textAlign = 'center'; x.textBaseline = 'middle';
     if (o.stroke) { x.lineWidth = 8; x.strokeStyle = o.stroke; x.strokeText(text, c.width / 2, c.height / 2 + 2); }
     x.fillStyle = o.color || '#fff'; x.fillText(text, c.width / 2, c.height / 2 + 2);
@@ -50,12 +53,13 @@
     bg.scale.set(w, 0.12, 1); fg.scale.set(w, 0.08, 1); bg.renderOrder = 8; fg.renderOrder = 9;
     return { bg, fg, w, set(v, y) { v = Math.max(0.001, Math.min(1, v)); fg.scale.x = this.w * v; fg.center.set(0.5 / v, 0.5); bg.position.y = fg.position.y = y; } };
   }
-  const statusTex = {};
+  let statusTex = {};
+  R.resetText = () => { statusTex = {}; }; // 換語言時重做文字貼圖
   function statusSprite() {
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true })); s.scale.set(1.6, 0.4, 1); s.renderOrder = 11; s.visible = false; return s;
   }
   function getStatusTex(k) {
-    if (!statusTex[k]) statusTex[k] = textTexture({ reload: '換彈中', jam: '卡彈！', turn: '感染中' }[k], { color: k === 'jam' ? '#ff5050' : k === 'turn' ? '#7dff7d' : '#ffd34d', stroke: '#000', w: 256, h: 64, size: 44 });
+    if (!statusTex[k]) statusTex[k] = textTexture(Z.t('st.' + k), { color: k === 'jam' ? '#ff5050' : k === 'turn' ? '#7dff7d' : '#ffd34d', stroke: '#000', w: 256, h: 64, size: 44 });
     return statusTex[k];
   }
 
@@ -210,7 +214,7 @@
     winCells = [];
     w.barriers.forEach(b => { if (b.kind === 'window') b.cells.forEach(([x, z]) => { const p = cw(0, x, z); winCells.push({ x: p.x, z: p.z, b: b.idx }); }); });
     // 招牌
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 0.9), new THREE.MeshBasicMaterial({ map: textTexture('24H 便利商店', { bg: '#1f8f5a', color: '#ffffff', w: 1024, h: 112, size: 76 }) }));
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 0.9), new THREE.MeshBasicMaterial({ map: textTexture(Z.t('sign.store'), { bg: '#1f8f5a', color: '#ffffff', w: 1024, h: 112, size: 76 }) }));
     const front = cw(0, 0, B.z1).z + 0.52;
     sign.position.set((c0.x + c1.x) / 2, 2.6, front); worldG.add(sign);
     // 二樓（半透明，看得到一樓裡面）
@@ -286,6 +290,13 @@
       const cape = box(0.6, 0.9, 0.05, 0x8a1c2b, 0, 0.75, -0.2); o.g.add(cape);
       o.g.scale.setScalar(1.35);
       if (z.king === 'toxic') o.P.head.material = mat(0x7ab86a);
+      if (z.king === 'breaker') { // 破牆者：大鐵鎚、肩甲
+        const ham = new THREE.Group();
+        ham.add(box(0.07, 0.9, 0.07, 0x5a3a26, 0, -0.45, 0.1)); ham.add(box(0.36, 0.26, 0.26, 0x6a6e76, 0, -0.92, 0.1));
+        o.P.armR.add(ham); o.hammer = ham;
+        [-0.3, 0.3].forEach(x => o.g.add(box(0.22, 0.12, 0.34, 0x6a6e76, x, 1.15, 0)));
+        o.P.head.material = mat(0x9a8a7a);
+      }
       if (z.king === 'herald') { const ring = new THREE.Mesh(new THREE.RingGeometry(5.6, 6, 48), new THREE.MeshBasicMaterial({ color: 0xb070ff, transparent: true, opacity: 0.25, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.scale.setScalar(1 / 1.35); o.g.add(ring); }
     } else {
       const T = Z.ZTYPES[z.type];
@@ -402,6 +413,9 @@
       s.position.set(e.x, e.y + 0.8, e.z); addFx(s, 0.5, (o, k) => { o.scale.setScalar(0.4 + k * e.r); o.material.opacity = 1 - k; });
       for (let i = 0; i < 14; i++) debris(e.x, e.y + 0.8, e.z, i % 2 ? 0x3a3a3a : 0xff6a2a);
       R.shake = 0.35;
+    } else if (e.kind === 'smash') {
+      for (let i = 0; i < 10; i++) debris(e.x, 1.2, e.z, i % 2 ? 0x6a6e76 : 0xffd34d);
+      R.shake = 0.3;
     } else if (e.kind === 'wall') {
       const p = cw(0, e.x, e.z);
       for (let i = 0; i < (e.broken ? 12 : 5); i++) debris(p.x, 1.5, p.z, i % 3 ? 0xd8d0c0 : 0x8f887a);
@@ -451,8 +465,8 @@
     markG.clear(); markers = [];
     const ring = (color, r) => { const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.75, r, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.y = 0.1; return m; };
     const list = [];
-    plan.waves.forEach((v, i) => { if (v.gx != null) list.push({ id: i, gx: v.gx, gz: v.gz, color: WAVE_COLORS[i % WAVE_COLORS.length], flag: String(i + 1), text: `${i + 1}. ${Z.ZTYPES[v.type].name}×${v.count}・${v.delay}s`, r: 1.6 }); });
-    if (plan.king && plan.king.on && plan.king.gx != null) list.push({ id: 'king', gx: plan.king.gx, gz: plan.king.gz, color: 0xd070ff, flag: '王', text: `殭屍王・${plan.king.delay}s`, r: 2 });
+    plan.waves.forEach((v, i) => { if (v.gx != null) list.push({ id: i, gx: v.gx, gz: v.gz, color: WAVE_COLORS[i % WAVE_COLORS.length], flag: String(i + 1), text: `${i + 1}. ${Z.zn(v.type)}×${v.count}・${v.delay}s`, r: 1.6 }); });
+    if (plan.king && plan.king.on && plan.king.gx != null) list.push({ id: 'king', gx: plan.king.gx, gz: plan.king.gz, color: 0xd070ff, flag: Z.t('flag.king'), text: `${Z.t('flag.kingLabel')}・${plan.king.delay}s`, r: 2 });
     // 同一格的旗子錯開，才拖得到每一支
     const same = {};
     list.forEach(m => {

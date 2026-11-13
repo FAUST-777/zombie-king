@@ -1,13 +1,14 @@
-// 介面：巢穴整備、進攻部署、戰鬥、結算、存檔、主迴圈
+// 介面：巢穴整備、進攻部署、戰鬥、結算、系統設定、存檔、主迴圈（文字都走 Z.t 多語系）
 (function () {
-  const Z = window.Z, R = Z.R, Bt = Z.battle;
+  const Z = window.Z, R = Z.R, Bt = Z.battle, t = Z.t;
   const $ = s => document.querySelector(s);
   const SAVE_KEY = 'zombie-king-save-v1';
   const UI = Z.UI = { screen: 'lair', tab: 'lair', sel: null, level: 0, placing: null, speed: 1, paused: false };
   let S = null, B = null, toastT = null, panelT = 0;
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------------- 存檔 ----------------
-  function newSave() { return { v: 1, flesh: Z.START.flesh, army: Object.assign({}, Z.START.army), lair: {}, king: Z.START.king, unlocked: 1, plans: {}, stats: { wins: 0, conv: 0, raids: 0 } }; }
+  function newSave() { return { v: 1, flesh: Z.START.flesh, army: Object.assign({}, Z.START.army), lair: {}, king: Z.START.king, kingLv: 1, kingXp: 0, unlocked: 1, plans: {}, stats: { wins: 0, conv: 0, raids: 0 } }; }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 無痕模式 */ } }
   function load() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) return Object.assign(newSave(), s); } catch (e) { /* 壞檔 */ } return newSave(); }
   function toast(msg, kind) {
@@ -15,72 +16,91 @@
     clearTimeout(toastT); toastT = setTimeout(() => { el.hidden = true; }, 2200);
   }
   const mods = () => Z.mods(S);
+  // 殭屍王經驗：升級時回傳升了幾級
+  function addKingXp(xp) {
+    let up = 0;
+    S.kingXp += xp;
+    while (S.kingLv < Z.KING_MAX && S.kingXp >= Z.kingXpNeed(S.kingLv)) { S.kingXp -= Z.kingXpNeed(S.kingLv); S.kingLv++; up++; }
+    if (S.kingLv >= Z.KING_MAX) S.kingXp = 0;
+    return up;
+  }
 
   // ---------------- 頂部 ----------------
   function topbar() {
-    $('#flesh').textContent = S.flesh;
-    $('#armyCount').textContent = Object.values(S.army).reduce((a, b) => a + b, 0);
-    document.querySelectorAll('[data-screen]').forEach(b => b.classList.toggle('on', b.dataset.screen === UI.screen));
+    document.title = t('title');
+    $('#brand').innerHTML = t('title') + (Z.settings.lang === 'en' ? '' : ' <small>ZOMBIE KING</small>');
+    $('#res').innerHTML = `<span class="flesh">${t('top.flesh')} <b id="flesh">${S.flesh}</b></span><span>${t('top.army', { n: `<b id="armyCount">${Object.values(S.army).reduce((a, b) => a + b, 0)}</b>` })}</span>`;
+    $('#btnLair').textContent = t('top.lair');
+    $('#btnSet').textContent = '⚙ ' + t('top.settings');
+    $('#btnLair').classList.toggle('on', UI.screen === 'lair');
   }
 
   // ---------------- 巢穴整備 ----------------
-  const TABS = [['lair', '巢穴建設'], ['army', '殭屍軍團'], ['gacha', '召喚'], ['king', '殭屍王'], ['levels', '進攻據點']];
+  const TABS = ['lair', 'army', 'gacha', 'king', 'levels'];
   function lairPanel() {
-    const tabs = `<nav class="tabs">${TABS.map(([k, n]) => `<button data-tab="${k}" class="${UI.tab === k ? 'on' : ''}">${n}</button>`).join('')}</nav>`;
+    const tabs = `<nav class="tabs">${TABS.map(k => `<button data-tab="${k}" class="${UI.tab === k ? 'on' : ''}">${t('tab.' + k)}</button>`).join('')}</nav>`;
     return tabs + ({ army: armyTab, gacha: gachaTab, lair: lairTab, king: kingTab, levels: levelsTab }[UI.tab])();
   }
   function statLine(s) {
-    return `<div class="st"><span>HP <b>${s.hp}</b></span><span>速度 <b>${s.speed}</b></span><span>咬 <b>${s.bite}/秒</b></span><span>拆門 <b>${s.barrier}/秒</b></span>${s.range ? `<span>射程 <b>${s.range}</b></span><span>感染 <b>${s.spit}</b></span>` : ''}${s.blast ? `<span>爆炸 <b>${s.blast}</b></span><span>範圍 <b>${s.blastR}</b></span>` : ''}</div>`;
+    const it = (k, v) => `<span>${t('stat.' + k)} <b>${v}</b></span>`;
+    return `<div class="st">${it('hp', s.hp)}${it('speed', s.speed)}${it('bite', t('stat.perSec', { v: s.bite }))}${s.breaker ? it('barrier', t('stat.oneHit')) : it('barrier', t('stat.perSec', { v: s.barrier }))}${s.range ? it('range', s.range) + it('spit', s.spit) : ''}${s.blast ? it('blast', s.blast) + it('blastR', s.blastR) : ''}${s.aura ? it('aura', s.aura) : ''}</div>`;
   }
   function armyTab() {
     const m = mods();
-    return `<section class="card"><h3>殭屍軍團</h3><p class="muted">出征時從這裡派兵；死掉的回不來，被咬的人類會變成行屍加入。</p>
-      ${Z.ZORDER.map(t => `<div class="unit"><div class="uhead"><b>${Z.ZTYPES[t].name}</b><span class="cnt">× ${S.army[t] || 0}</span></div>
-        <p class="muted">${Z.ZTYPES[t].desc}</p>${statLine(Z.zStats(t, m))}</div>`).join('')}</section>`;
+    return `<section class="card"><h3>${t('army.title')}</h3><p class="muted">${t('army.note')}</p>
+      ${Z.ZORDER.map(k => `<div class="unit"><div class="uhead"><b>${Z.zn(k)}</b><span class="cnt">× ${S.army[k] || 0}</span></div>
+        <p class="muted">${t(`zt.${k}.desc`)}</p>${statLine(Z.zStats(k, m))}</div>`).join('')}</section>`;
   }
   function gachaTab() {
-    return `<section class="card"><h3>隨機召喚</h3><p class="muted">花 ${Z.GACHA_COST} 血肉，隨機吸收 1~3 隻殭屍（越強的越稀有）。</p>
-        <button class="primary big" data-gacha ${S.flesh < Z.GACHA_COST ? 'disabled' : ''}>召喚！（${Z.GACHA_COST} 血肉）</button>
-        <div class="odds">${Z.ZORDER.map(t => `<span>${Z.ZTYPES[t].name} ${Z.ZTYPES[t].weight}%</span>`).join('')}</div></section>
-      <section class="card"><h3>消費血肉吸收</h3><p class="muted">指定種類，一次 1 隻。</p>
-        ${Z.ZORDER.map(t => `<div class="buy"><b>${Z.ZTYPES[t].name}</b><span class="muted">現有 ${S.army[t] || 0}</span><button data-buy="${t}" ${S.flesh < Z.ZTYPES[t].cost ? 'disabled' : ''}>${Z.ZTYPES[t].cost} 血肉</button></div>`).join('')}</section>`;
+    return `<section class="card"><h3>${t('gacha.title')}</h3><p class="muted">${t('gacha.note', { c: Z.GACHA_COST })}</p>
+        <button class="primary big" data-gacha ${S.flesh < Z.GACHA_COST ? 'disabled' : ''}>${t('gacha.btn', { c: Z.GACHA_COST })}</button>
+        <div class="odds">${Z.ZORDER.map(k => `<span>${Z.zn(k)} ${Z.ZTYPES[k].weight}%</span>`).join('')}</div></section>
+      <section class="card"><h3>${t('buy.title')}</h3><p class="muted">${t('buy.note')}</p>
+        ${Z.ZORDER.map(k => `<div class="buy"><b>${Z.zn(k)}</b><span class="muted">${t('buy.have', { n: S.army[k] || 0 })}</span><button data-buy="${k}" ${S.flesh < Z.ZTYPES[k].cost ? 'disabled' : ''}>${t('common.flesh', { n: Z.ZTYPES[k].cost })}</button></div>`).join('')}</section>`;
   }
   function lairTab() {
-    return `<section class="card"><h3>巢穴建設</h3><p class="muted">左邊就是殭屍王的巢穴。點建地（或下面的清單）選設施；空地要先花血肉蓋起來。</p>
+    return `<section class="card"><h3>${t('lair.title')}</h3><p class="muted">${t('lair.note')}</p>
       ${Z.LAIR_ORDER.map(k => {
         const L = Z.LAIR[k], lv = S.lair[k] || 0, max = lv >= L.max, cost = Z.lairCost(k, lv);
-        return `<div class="bld ${UI.sel === k ? 'sel' : ''}" data-selb="${k}" id="bld-${k}"><div><b>${L.name}</b> <span class="lv">${lv ? `Lv${lv}/${L.max}` : '空地'}</span><p class="muted">${L.desc}</p>
+        return `<div class="bld ${UI.sel === k ? 'sel' : ''}" data-selb="${k}" id="bld-${k}"><div><b>${Z.ln(k)}</b> <span class="lv">${lv ? `Lv${lv}/${L.max}` : t('lair.empty')}</span><p class="muted">${t(`lair.${k}.desc`)}</p>
           <div class="pips">${Array.from({ length: L.max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div>
           ${k === 'jobcenter' ? jobBox(lv) : ''}</div>
-          <button data-build="${k}" ${max || S.flesh < cost ? 'disabled' : ''}>${max ? '已滿級' : lv ? `升級 ${cost}` : `建設 ${cost}`}</button></div>`;
+          <button data-build="${k}" ${max || S.flesh < cost ? 'disabled' : ''}>${max ? t('lair.max') : lv ? t('lair.up', { c: cost }) : t('lair.build', { c: cost })}</button></div>`;
       }).join('')}</section>`;
   }
   // 職訓局：行屍轉職
   function jobBox(lv) {
-    if (!lv) return '<p class="muted small">蓋好後可以把行屍送去轉職。</p>';
+    if (!lv) return `<p class="muted small">${t('job.needBuild')}</p>`;
     const w = S.army.walker || 0;
-    return `<div class="jobs"><p class="small">待轉職的行屍：<b>${w}</b> 隻</p>${Object.keys(Z.JOBS).map(t => {
-      const need = Z.JOBS[t], fee = Z.jobFee(t, lv), T = Z.ZTYPES[t];
-      if (lv < need) return `<div class="job lock"><span>行屍 → ${T.name}</span><span class="muted">職訓局 Lv${need} 解鎖</span></div>`;
-      return `<div class="job"><span>行屍 → <b>${T.name}</b></span><span class="muted">學費 ${fee}</span>
-        <button class="sm" data-job="${t}" data-n="1" ${w < 1 || S.flesh < fee ? 'disabled' : ''}>×1</button>
-        <button class="sm" data-job="${t}" data-n="5" ${w < 5 || S.flesh < fee * 5 ? 'disabled' : ''}>×5</button></div>`;
+    return `<div class="jobs"><p class="small">${t('job.waiting', { n: `<b>${w}</b>` })}</p>${Object.keys(Z.JOBS).map(k => {
+      const need = Z.JOBS[k], fee = Z.jobFee(k, lv);
+      if (lv < need) return `<div class="job lock"><span>${Z.zn('walker')} → ${Z.zn(k)}</span><span class="muted">${t('job.unlock', { lv: need })}</span></div>`;
+      return `<div class="job"><span>${Z.zn('walker')} → <b>${Z.zn(k)}</b></span><span class="muted">${t('job.fee', { c: fee })}</span>
+        <button class="sm" data-job="${k}" data-n="1" ${w < 1 || S.flesh < fee ? 'disabled' : ''}>×1</button>
+        <button class="sm" data-job="${k}" data-n="5" ${w < 5 || S.flesh < fee * 5 ? 'disabled' : ''}>×5</button></div>`;
     }).join('')}</div>`;
   }
   function kingTab() {
-    const m = mods();
-    return `<section class="card"><h3>殭屍王職業</h3><p class="muted">殭屍王可以一起出征：點地面指揮牠去咬人、或衝前面扛子彈。倒下也不會死，下次照樣出征。</p>
-      ${Object.keys(Z.KINGS).map(k => { const K = Z.KINGS[k], s = Z.kingStats(k, m); return `<button class="kcard ${S.king === k ? 'on' : ''}" data-king="${k}"><b>${K.name}</b><small>${K.desc}</small>${statLine(s)}</button>`; }).join('')}</section>`;
+    const m = mods(), lv = S.kingLv, maxed = lv >= Z.KING_MAX, need = Z.kingXpNeed(lv), F = Z.KING_FEED;
+    const L = lv - 1, bonus = t('king.bonus', { hp: Math.round(Z.KING_LV.hp * L * 100), dmg: Math.round(Z.KING_LV.dmg * L * 100), sp: +(Z.KING_LV.speed * L * 100).toFixed(1) });
+    return `<section class="card"><h3>${t('king.lvTitle')}</h3>
+        <div class="klv"><b class="big">Lv ${lv}</b><span class="muted">/ ${Z.KING_MAX}</span>
+          <div class="xp"><i style="width:${maxed ? 100 : Math.round(S.kingXp / need * 100)}%"></i></div>
+          <span class="small">${maxed ? t('king.maxLv') : `${S.kingXp} / ${need} XP`}</span></div>
+        <p class="muted">${bonus}</p><p class="muted small">${t('king.lvNote')}</p>
+        <button class="primary" data-feed ${maxed || S.flesh < F.cost ? 'disabled' : ''}>${t('king.feed', { c: F.cost, xp: F.xp })}</button></section>
+      <section class="card"><h3>${t('king.title')}</h3><p class="muted">${t('king.note')}</p>
+      ${Z.KING_ORDER.map(k => `<button class="kcard ${S.king === k ? 'on' : ''}" data-king="${k}"><b>${Z.kn(k)}</b><small>${t(`king.${k}.desc`)}</small>${statLine(Z.kingStats(k, m, lv))}</button>`).join('')}</section>`;
   }
   function levelsTab() {
-    return `<section class="card"><h3>人類據點</h3>
+    return `<section class="card"><h3>${t('levels.title')}</h3>
       ${Z.LEVELS.map((lv, i) => {
         const lock = i >= S.unlocked;
-        return `<div class="lvl ${lock ? 'lock' : ''}"><div><b>${i + 1}. ${lv.name}</b>${i < S.unlocked - 1 ? '<span class="done">已攻陷</span>' : ''}<p class="muted">${lv.desc}</p>
-          <p class="muted">槍手：${lv.gunners.map(g => Z.WEAPONS[g[0]].name).join('、')}｜平民 ${lv.civ}｜門窗強度 ×${lv.bar}｜槍手抵抗 ×${lv.armor}｜獎勵 ${lv.reward} 血肉</p></div>
-          <button class="primary" data-deploy="${i}" ${lock ? 'disabled' : ''}>${lock ? '未解鎖' : '部署進攻'}</button></div>`;
+        return `<div class="lvl ${lock ? 'lock' : ''}"><div><b>${i + 1}. ${Z.lvn(i)}</b>${i < S.unlocked - 1 ? `<span class="done">${t('levels.done')}</span>` : ''}<p class="muted">${t(`lv.${i}.desc`)}</p>
+          <p class="muted">${t('levels.info', { guns: lv.gunners.map(g => Z.wn(g[0])).join(t('common.sep')), civ: lv.civ, bar: lv.bar, armor: lv.armor, reward: lv.reward })}</p></div>
+          <button class="primary" data-deploy="${i}" ${lock ? 'disabled' : ''}>${lock ? t('levels.locked') : t('levels.go')}</button></div>`;
       }).join('')}</section>
-      <section class="card"><p class="muted">戰績：出征 ${S.stats.raids} 次、攻陷 ${S.stats.wins} 次、累計感染 ${S.stats.conv} 人</p><button class="danger sm" data-reset>重新開始（清掉存檔）</button></section>`;
+      <section class="card"><p class="muted">${t('levels.stats', { r: S.stats.raids, w: S.stats.wins, c: S.stats.conv })}</p><button class="danger sm" data-reset>${t('levels.reset')}</button></section>`;
   }
 
   // ---------------- 進攻部署 ----------------
@@ -100,53 +120,55 @@
     if (!S.plans[UI.level]) S.plans[UI.level] = defaultPlan();
     const p = S.plans[UI.level];
     // 軍隊數量變少時自動修正
-    Z.ZORDER.forEach(t => {
-      let over = p.waves.filter(v => v.type === t).reduce((s, v) => s + v.count, 0) - (S.army[t] || 0);
-      for (let i = p.waves.length - 1; i >= 0 && over > 0; i--) { const v = p.waves[i]; if (v.type !== t) continue; const d = Math.min(over, v.count); v.count -= d; over -= d; }
+    Z.ZORDER.forEach(k => {
+      let over = p.waves.filter(v => v.type === k).reduce((s, v) => s + v.count, 0) - (S.army[k] || 0);
+      for (let i = p.waves.length - 1; i >= 0 && over > 0; i--) { const v = p.waves[i]; if (v.type !== k) continue; const d = Math.min(over, v.count); v.count -= d; over -= d; }
     });
     return p;
   }
-  const usedOf = (p, t, except) => p.waves.reduce((s, v, i) => s + (v.type === t && i !== except ? v.count : 0), 0);
+  const usedOf = (p, k, except) => p.waves.reduce((s, v, i) => s + (v.type === k && i !== except ? v.count : 0), 0);
+  const sec = d => t('common.sec', { n: d });
   function deployPanel() {
     const lv = Z.LEVELS[UI.level], p = plan();
     const delays = Array.from({ length: 31 }, (_, i) => i * 2).concat([70, 80, 90, 120]);
     const waves = p.waves.map((v, i) => {
       const avail = (S.army[v.type] || 0) - usedOf(p, v.type, i);
       return `<div class="wave" style="border-left-color:${R.waveColor(i)}">
-        <div class="wrow"><b style="color:${R.waveColor(i)}">第 ${i + 1} 波</b>
-          <select data-wtype="${i}">${Z.ZORDER.map(t => `<option value="${t}" ${t === v.type ? 'selected' : ''}>${Z.ZTYPES[t].name}（有 ${S.army[t] || 0}）</option>`).join('')}</select>
-          <button class="sm" data-wdel="${i}">刪除</button></div>
-        <div class="wrow"><span>數量</span><button class="sm" data-wcnt="${i}" data-d="-1">－</button><b class="num">${v.count}</b><button class="sm" data-wcnt="${i}" data-d="1" ${v.count >= avail ? 'disabled' : ''}>＋</button><span class="muted">／${avail}</span>
-          <span>出發</span><select data-wdelay="${i}">${delays.map(d => `<option value="${d}" ${d === v.delay ? 'selected' : ''}>${d} 秒</option>`).join('')}</select></div>
-        <button class="place ${UI.placing === i ? 'on' : ''}" data-wplace="${i}">${UI.placing === i ? '請點地圖上的綠色區域…' : v.gx == null ? '點我，再點地圖設定出生位置' : `出生位置：拖曳地圖上的 ${i + 1} 號旗子（或點這裡再點地圖）`}</button></div>`;
+        <div class="wrow"><b style="color:${R.waveColor(i)}">${t('dep.wave', { n: i + 1 })}</b>
+          <select data-wtype="${i}">${Z.ZORDER.map(k => `<option value="${k}" ${k === v.type ? 'selected' : ''}>${t('dep.have', { name: Z.zn(k), n: S.army[k] || 0 })}</option>`).join('')}</select>
+          <button class="sm" data-wdel="${i}">${t('common.delete')}</button></div>
+        <div class="wrow"><span>${t('dep.count')}</span><button class="sm" data-wcnt="${i}" data-d="-1">－</button><b class="num">${v.count}</b><button class="sm" data-wcnt="${i}" data-d="1" ${v.count >= avail ? 'disabled' : ''}>＋</button><span class="muted">／${avail}</span>
+          <span>${t('dep.delay')}</span><select data-wdelay="${i}">${delays.map(d => `<option value="${d}" ${d === v.delay ? 'selected' : ''}>${sec(d)}</option>`).join('')}</select></div>
+        <button class="place ${UI.placing === i ? 'on' : ''}" data-wplace="${i}">${UI.placing === i ? t('dep.placing') : v.gx == null ? t('dep.placeFirst') : t('dep.dragFlag', { n: i + 1 })}</button></div>`;
     }).join('');
-    const k = p.king, K = Z.KINGS[S.king];
-    const totalUsed = Z.ZORDER.map(t => `${Z.ZTYPES[t].name} ${usedOf(p, t, -1)}/${S.army[t] || 0}`).join('・');
-    return `<section class="card"><h3>${lv.name}</h3><p class="muted">${lv.desc}</p>
-        <table class="guns"><tr><th>槍械</th><th>傷害</th><th>彈夾</th><th>換彈</th><th>命中</th><th>卡彈</th><th>射程</th></tr>
-        ${lv.gunners.map(([wp, post]) => { const W = Z.WEAPONS[wp]; return `<tr><td>${W.name}<small>${post.startsWith('balc') ? '陽台' : post === 'up1' ? '二樓' : '一樓'}</small></td><td>${W.dmg}${W.pellets > 1 ? '×' + W.pellets : ''}</td><td>${W.mag}</td><td>${W.reload}s</td><td>${Math.round(W.acc * 100)}%</td><td>${(W.jam * 100).toFixed(1)}%</td><td>${W.range}</td></tr>`; }).join('')}</table>
-        <p class="muted">平民 ${lv.civ} 人｜大門、後門、6 扇窗、二樓陽台。窗戶擋路但擋不住視線，噴吐屍可以隔窗感染。</p></section>
-      <section class="card"><h3>進攻波次</h3><p class="muted">每一波：種類、數量、出發時間、出生位置（角度）。<b>直接拖曳地圖上的旗子</b>就能換位置；紅色虛線內太靠近建築，不能出生。</p>
-        ${waves || '<p class="muted">還沒有波次。</p>'}
-        <div class="brow"><button data-wadd>＋ 新增一波</button><button data-wauto>預設戰術</button></div>
-        <p class="muted small">已派出：${totalUsed}</p></section>
-      <section class="card"><h3>殭屍王：${K.name}</h3>
-        <div class="wrow"><label><input type="checkbox" data-kon ${k.on ? 'checked' : ''}> 一起出征</label>
-          <span>出發</span><select data-kdelay>${delays.map(d => `<option value="${d}" ${d === k.delay ? 'selected' : ''}>${d} 秒</option>`).join('')}</select></div>
-        <button class="place ${UI.placing === 'king' ? 'on' : ''}" data-kplace ${k.on ? '' : 'disabled'}>${UI.placing === 'king' ? '請點地圖上的綠色區域…' : k.gx == null ? '設定出生位置' : '出生位置：拖曳「王」字旗（或點這裡再點地圖）'}</button>
-        <p class="muted">戰鬥中點地面，就能指揮殭屍王走過去。</p></section>
-      <section class="card"><button class="primary big" data-go>開始進攻！</button><button class="big2" data-screen="lair">返回巢穴</button></section>`;
+    const k = p.king;
+    const totalUsed = Z.ZORDER.map(x => `${Z.zn(x)} ${usedOf(p, x, -1)}/${S.army[x] || 0}`).join('・');
+    const where = post => t(post.startsWith('balc') ? 'dep.balcony' : post === 'up1' ? 'dep.floor2' : 'dep.floor1');
+    return `<section class="card"><h3>${Z.lvn(UI.level)}</h3><p class="muted">${t(`lv.${UI.level}.desc`)}</p>
+        <div class="tbl"><table class="guns"><tr><th>${t('gun.weapon')}</th><th>${t('gun.dmg')}</th><th>${t('gun.mag')}</th><th>${t('gun.reload')}</th><th>${t('gun.acc')}</th><th>${t('gun.jam')}</th><th>${t('gun.range')}</th></tr>
+        ${lv.gunners.map(([wp, post]) => { const W = Z.WEAPONS[wp]; return `<tr><td>${Z.wn(wp)}<small>${where(post)}</small></td><td>${W.dmg}${W.pellets > 1 ? '×' + W.pellets : ''}</td><td>${W.mag}</td><td>${W.reload}s</td><td>${Math.round(W.acc * 100)}%</td><td>${(W.jam * 100).toFixed(1)}%</td><td>${W.range}</td></tr>`; }).join('')}</table></div>
+        <p class="muted">${t('dep.bldNote', { civ: lv.civ })}</p></section>
+      <section class="card"><h3>${t('dep.waves')}</h3><p class="muted">${t('dep.wavesNote')}</p>
+        ${waves || `<p class="muted">${t('dep.noWave')}</p>`}
+        <div class="brow"><button data-wadd>${t('dep.add')}</button><button data-wauto>${t('dep.auto')}</button></div>
+        <p class="muted small">${t('dep.used', { s: totalUsed })}</p></section>
+      <section class="card"><h3>${t('dep.king', { name: Z.kn(S.king), lv: S.kingLv })}</h3>
+        <div class="wrow"><label><input type="checkbox" data-kon ${k.on ? 'checked' : ''}> ${t('dep.kingOn')}</label>
+          <span>${t('dep.delay')}</span><select data-kdelay>${delays.map(d => `<option value="${d}" ${d === k.delay ? 'selected' : ''}>${sec(d)}</option>`).join('')}</select></div>
+        <button class="place ${UI.placing === 'king' ? 'on' : ''}" data-kplace ${k.on ? '' : 'disabled'}>${UI.placing === 'king' ? t('dep.placing') : k.gx == null ? t('dep.kingPlace') : t('dep.kingDrag')}</button>
+        <p class="muted">${t('dep.kingNote')}</p></section>
+      <section class="card"><button class="primary big" data-go>${t('dep.go')}</button><button class="big2" data-screen="lair">${t('dep.back')}</button></section>`;
   }
 
   // ---------------- 戰鬥 ----------------
   function battlePanel() {
     if (!B) return '';
-    return `<section class="card"><h3>進攻 ${B.lv.name}</h3>
-        <div class="brow">${[1, 2, 3].map(v => `<button data-bspeed="${v}">${v}×</button>`).join('')}<button data-bpause>暫停</button><button class="danger" data-retreat>撤退</button></div>
+    return `<section class="card"><h3>${t('bt.title', { lv: Z.lvn(B.levelIdx) })}</h3>
+        <div class="brow">${[1, 2, 3].map(v => `<button data-bspeed="${v}">${v}×</button>`).join('')}<button data-bpause>${t('bt.pause')}</button><button class="danger" data-retreat>${t('bt.retreat')}</button></div>
         <p class="muted" id="bking"></p></section>
-      <section class="card"><h3>波次</h3><div class="wvs" id="bwaves"></div></section>
-      <section class="card"><h3 id="bguntitle">人類守軍</h3><div id="bguns"></div></section>
-      <section class="card"><h3>戰況</h3><ul class="log" id="blog"></ul></section>`;
+      <section class="card"><h3>${t('bt.waves')}</h3><div class="wvs" id="bwaves"></div></section>
+      <section class="card"><h3 id="bguntitle"></h3><div id="bguns"></div></section>
+      <section class="card"><h3>${t('bt.log')}</h3><ul class="log" id="blog"></ul></section>`;
   }
   // 只更新會變的部分，按鈕不重建（避免點不到）
   function updBattle() {
@@ -156,25 +178,25 @@
     const pb = document.querySelector('[data-bpause]'); if (pb) pb.classList.toggle('on', UI.paused);
     const rb = document.querySelector('[data-retreat]'); if (rb) rb.disabled = !!B.result;
     const king = B.zombies.find(z => z.isKing);
-    set('bking', king ? (king.hp > 0 ? `殭屍王 HP ${Math.ceil(king.hp)}／${king.maxHp}。點地面指揮移動。` : '殭屍王倒下了。') : B.kingPlan ? `殭屍王 ${Math.max(0, Math.ceil(B.kingPlan.delay - B.t))} 秒後出征。` : '這場沒帶殭屍王。');
-    set('bwaves', B.waves.map(v => `<span class="wv ${v.spawned ? 'out' : ''}" style="border-color:${R.waveColor(v.n - 1)}">${v.n}. ${Z.ZTYPES[v.type].name}×${v.count} ${v.spawned ? '出動' : Math.max(0, Math.ceil(v.delay - B.t)) + 's'}</span>`).join('') || '<span class="muted">沒有波次</span>');
-    set('bguntitle', `人類守軍（平民 ${B.humans.filter(h => h.kind === 'civ' && !h.turning).length}）`);
+    set('bking', king ? (king.hp > 0 ? t('bt.kingHp', { hp: Math.ceil(king.hp), max: king.maxHp }) : t('bt.kingDown')) : B.kingPlan ? t('bt.kingSoon', { s: Math.max(0, Math.ceil(B.kingPlan.delay - B.t)) }) : t('bt.noKing'));
+    set('bwaves', B.waves.map(v => `<span class="wv ${v.spawned ? 'out' : ''}" style="border-color:${R.waveColor(v.n - 1)}">${v.n}. ${Z.zn(v.type)}×${v.count} ${v.spawned ? t('bt.out') : Math.max(0, Math.ceil(v.delay - B.t)) + 's'}</span>`).join('') || `<span class="muted">${t('bt.noWave')}</span>`);
+    set('bguntitle', t('bt.humans', { n: B.humans.filter(h => h.kind === 'civ' && !h.turning).length }));
     set('bguns', B.humans.filter(h => h.kind === 'gunner').map(h => {
-      const W = Z.WEAPONS[h.weapon], st = h.turning ? '<span class="conv">感染中</span>' : h.jam > 0 ? '<span class="bad">卡彈</span>' : h.reload > 0 ? '<span class="warn">換彈</span>' : `${h.mag}/${W.mag}`;
-      return `<div class="hrow"><b>${h.name}</b><span>${st}</span><div class="mini"><i style="width:${Math.max(0, h.resist / h.maxResist * 100)}%"></i></div></div>`;
-    }).join('') || '<p class="muted">槍手全部感染了！</p>');
-    set('blog', B.log.slice(0, 18).map(l => `<li class="${l.kind}"><span>${Math.floor(l.t)}s</span>${l.text}</li>`).join(''));
+      const W = Z.WEAPONS[h.weapon], st = h.turning ? `<span class="conv">${t('st.turn')}</span>` : h.jam > 0 ? `<span class="bad">${t('st.jam')}</span>` : h.reload > 0 ? `<span class="warn">${t('st.reload')}</span>` : `${h.mag}/${W.mag}`;
+      return `<div class="hrow"><b>${t('gun.name', h.nameP)}</b><span>${st}</span><div class="mini"><i style="width:${Math.max(0, h.resist / h.maxResist * 100)}%"></i></div></div>`;
+    }).join('') || `<p class="muted">${t('bt.allGunTurned')}</p>`);
+    set('blog', B.log.slice(0, 18).map(l => `<li class="${l.kind}"><span>${Math.floor(l.t)}s</span>${t(l.k, l.p)}</li>`).join(''));
   }
   function hudBattle() {
     if (!B) return;
     const alive = B.zombies.filter(z => z.hp > 0).length;
-    $('#hud').innerHTML = `<span>時間 <b>${Math.floor(B.t)}</b>/${Z.TIME_LIMIT}s</span><span>人類 <b>${B.humans.filter(h => !h.turning).length}</b>/${B.totalHumans}</span><span>殭屍 <b>${alive}</b></span><span class="conv">轉化 <b>${B.conv}</b></span>`;
+    $('#hud').innerHTML = `<span>${t('hud.time')} <b>${Math.floor(B.t)}</b>/${Z.TIME_LIMIT}s</span><span>${t('hud.humans')} <b>${B.humans.filter(h => !h.turning).length}</b>/${B.totalHumans}</span><span>${t('hud.zombies')} <b>${alive}</b></span><span class="conv">${t('hud.conv')} <b>${B.conv}</b></span>`;
   }
   function startBattle() {
     const p = plan();
     const valid = p.waves.filter(v => v.count > 0 && v.gx != null);
-    if (!valid.length && !(p.king.on && p.king.gx != null)) { toast('至少要一波有數量、有出生位置', 'bad'); return; }
-    if (p.waves.some(v => v.count > 0 && v.gx == null)) { toast('有波次還沒設定出生位置', 'bad'); return; }
+    if (!valid.length && !(p.king.on && p.king.gx != null)) { toast(t('toast.needWave'), 'bad'); return; }
+    if (p.waves.some(v => v.count > 0 && v.gx == null)) { toast(t('toast.needPos'), 'bad'); return; }
     // 出征的殭屍先從軍團扣掉
     valid.forEach(v => { S.army[v.type] -= v.count; });
     S.stats.raids++;
@@ -183,25 +205,56 @@
     UI.screen = 'battle'; UI.placing = null; UI.paused = false; R.dragOn = false;
     R.clearUnits(); R.clearMarkers(); R.buildLevel(B.w);
     Object.assign(R.cam, { pitch: 0.92, dist: 30 });
-    $('#hud').hidden = false; hint('拖曳旋轉・右鍵／Shift 拖曳平移・滾輪縮放・點地面指揮殭屍王');
+    $('#hud').hidden = false; hint(t('hint.battle'));
     renderPanel();
   }
   function showResult() {
     const r = B.result, hatch = S.lair.hatchery || 0;
-    Object.entries(r.survivors).forEach(([t, n]) => { S.army[t] = (S.army[t] || 0) + n; });
+    Object.entries(r.survivors).forEach(([k, n]) => { S.army[k] = (S.army[k] || 0) + n; });
     S.army.walker = (S.army.walker || 0) + r.convAlive + hatch;
     S.flesh += r.flesh;
     S.stats.conv += r.conv;
+    const up = r.kingXp ? addKingXp(r.kingXp) : 0;
     if (r.win) { S.stats.wins++; if (UI.level + 1 >= S.unlocked && S.unlocked < Z.LEVELS.length) S.unlocked = UI.level + 2; }
     save();
-    const surv = Object.entries(r.survivors).map(([t, n]) => `${Z.ZTYPES[t].name}×${n}`).join('、') || '沒有';
-    $('#modalBody').innerHTML = `<h2 class="${r.win ? 'win' : 'lose'}">${r.win ? '據點淪陷！' : '進攻失敗'}</h2>
-      <p class="muted">${r.win ? '所有人類都變成殭屍了' : r.why}・用時 ${Math.floor(r.time)} 秒</p>
-      <div class="sum"><span>感染人類</span><b>${r.conv} 人</b><span>獲得血肉</span><b class="good">+${r.flesh}</b>
-        <span>倖存歸隊</span><b>${surv}</b><span>新加入行屍</span><b>${r.convAlive} 隻（被咬的人類）</b>${hatch ? `<span>孵化場</span><b>+${hatch} 行屍</b>` : ''}</div>
-      ${r.win && UI.level + 1 < Z.LEVELS.length ? `<p class="good">解鎖下一個據點：${Z.LEVELS[UI.level + 1].name}</p>` : ''}
-      <div class="brow"><button class="primary" data-screen="lair">回巢穴整備</button><button data-deploy="${UI.level}">再攻一次</button></div>`;
+    const surv = Object.entries(r.survivors).map(([k, n]) => `${Z.zn(k)}×${n}`).join(t('common.sep')) || t('res.none');
+    $('#modalBody').innerHTML = `<h2 class="${r.win ? 'win' : 'lose'}">${t(r.win ? 'res.win' : 'res.lose')}</h2>
+      <p class="muted">${r.win ? t('res.winNote') : t(r.why)}・${t('res.time', { s: Math.floor(r.time) })}</p>
+      <div class="sum"><span>${t('res.conv')}</span><b>${t('res.people', { n: r.conv })}</b><span>${t('res.flesh')}</span><b class="good">+${r.flesh}</b>
+        <span>${t('res.surv')}</span><b>${surv}</b><span>${t('res.newWalker')}</span><b>${t('res.newWalkerN', { n: r.convAlive })}</b>${hatch ? `<span>${Z.ln('hatchery')}</span><b>${t('res.hatch', { n: hatch })}</b>` : ''}
+        ${r.kingWent ? `<span>${t('res.kingXp')}</span><b class="good">+${r.kingXp} XP${up ? `　${t('res.kingUp', { lv: S.kingLv })}` : ''}</b>` : ''}</div>
+      ${r.win && UI.level + 1 < Z.LEVELS.length ? `<p class="good">${t('res.unlock', { lv: Z.lvn(UI.level + 1) })}</p>` : ''}
+      <div class="brow"><button class="primary" data-screen="lair">${t('res.toLair')}</button><button data-deploy="${UI.level}">${t('res.again')}</button></div>`;
     $('#modal').hidden = false;
+  }
+
+  // ---------------- 系統設定 ----------------
+  function settingsModal() {
+    const st = Z.settings;
+    $('#modalBody').innerHTML = `<h2>⚙ ${t('set.title')}</h2>
+      <div class="sgroup"><div class="slabel">🌐 ${t('set.lang')}</div>
+        <div class="brow">${Z.LANGS.map(l => `<button data-lang="${l.id}" class="${st.lang === l.id ? 'on' : ''}">${l.name}</button>`).join('')}</div></div>
+      <div class="sgroup"><div class="slabel">🎵 ${t('set.music')}</div>
+        <div class="wrow"><label class="sw"><input type="checkbox" data-bgmon ${st.bgmOn !== false ? 'checked' : ''}> ${t('set.musicOn')}</label>
+          <span>🔊</span><input id="bgmVol" type="range" min="0" max="100" value="${st.bgmVol == null ? 50 : st.bgmVol}" ${st.bgmOn === false ? 'disabled' : ''}><b id="bgmVolN">${st.bgmVol == null ? 50 : st.bgmVol}</b></div>
+        <p class="muted small">${t('set.musicNote')}${Z.BGM && Z.BGM.current() ? `　♪ ${t('bgm.' + Z.BGM.current())}` : ''}</p></div>
+      <div class="sgroup"><div class="slabel">☕ ${t('set.support')}</div>
+        <p class="muted small">${t('set.supportNote')}</p>
+        <a class="donate" href="${Z.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('set.donate')}</a></div>
+      <div class="sgroup"><div class="slabel">🔮 ${t('set.secret')}</div>
+        <div class="wrow"><input id="secretCode" type="password" autocomplete="off" placeholder="${esc(t('set.secretPh'))}"><button class="primary" data-secret>${t('set.secretOk')}</button></div></div>
+      <div class="sgroup"><div class="slabel">📄 ${t('set.credits')}</div><p class="muted small">${t('set.creditsBody')}</p></div>
+      <div class="brow"><button class="primary" data-close>${t('common.close')}</button></div>`;
+    $('#modal').hidden = false;
+  }
+  // 換語言：畫面上的 3D 文字也要重做
+  function applyLang() {
+    R.resetText();
+    if (UI.screen === 'lair') R.buildLair(S, UI.sel);
+    else if (UI.screen === 'deploy') R.setMarkers(plan(), UI.placing);
+    else if (UI.screen === 'battle' && B) R.buildLevel(B.w);
+    hint(UI.screen === 'lair' ? t('hint.lair') : UI.screen === 'deploy' ? t('hint.deploy') : t('hint.battle'));
+    renderPanel(); settingsModal();
   }
 
   // ---------------- 畫面切換 ----------------
@@ -210,7 +263,7 @@
     R.clearUnits(); R.clearMarkers(); R.showOrder(null);
     R.buildLair(S, UI.sel);
     Object.assign(R.cam, { pitch: 0.82, dist: 38, tx: 0, tz: 0 });
-    $('#hud').hidden = true; hint('拖曳旋轉・滾輪縮放・點建地選設施');
+    $('#hud').hidden = true; hint(t('hint.lair'));
     renderPanel();
   }
   const refreshLair = () => { if (UI.screen === 'lair') R.buildLair(S, UI.sel); };
@@ -221,7 +274,7 @@
     R.buildLevel(Z.buildWorld(Z.LEVELS[i]), { deploy: true });
     R.setMarkers(plan(), null);
     Object.assign(R.cam, { yaw: 0.65, pitch: 1.05, dist: 40, tx: 0, tz: 1.5 });
-    $('#hud').hidden = true; hint('按住旗子拖曳＝移動出生位置・拖曳空白處旋轉・滾輪縮放');
+    $('#hud').hidden = true; hint(t('hint.deploy'));
     renderPanel();
   }
   function renderPanel() {
@@ -235,8 +288,18 @@
   function onClick(e) {
     const sb = e.target.closest('[data-selb]');
     if (sb && !e.target.closest('button')) { selectBuilding(sb.dataset.selb, false); return; }
+    if (e.target.id === 'modal') { if (!B || !B.result || UI.screen !== 'battle') $('#modal').hidden = true; return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
+    if (b.id === 'btnSet') { settingsModal(); return; }
+    if ('close' in d) { $('#modal').hidden = true; return; }
+    if (d.lang) { Z.setLang(d.lang); applyLang(); return; }
+    if ('secret' in d) {
+      const inp = $('#secretCode'), code = inp ? inp.value.trim() : '', f = Z.SECRET[code];
+      if (f) { S.flesh += f; save(); topbar(); renderPanel(); toast(t('toast.secretOk', { n: f }), 'good'); if (inp) inp.value = ''; }
+      else toast(t('toast.secretBad'), 'bad');
+      return;
+    }
     if (d.screen) { $('#modal').hidden = true; if (d.screen === 'lair') goLair(); return; }
     if (d.tab) { UI.tab = d.tab; renderPanel(); return; }
     if ('gacha' in d) {
@@ -244,17 +307,22 @@
       S.flesh -= Z.GACHA_COST;
       const n = 1 + Math.floor(Math.random() * 3), got = [];
       for (let i = 0; i < n; i++) {
-        let r = Math.random() * 100, t = 'walker';
-        for (const k of Z.ZORDER) { r -= Z.ZTYPES[k].weight; if (r < 0) { t = k; break; } }
-        S.army[t] = (S.army[t] || 0) + 1; got.push(Z.ZTYPES[t].name);
+        let r = Math.random() * 100, k = 'walker';
+        for (const x of Z.ZORDER) { r -= Z.ZTYPES[x].weight; if (r < 0) { k = x; break; } }
+        S.army[k] = (S.army[k] || 0) + 1; got.push(Z.zn(k));
       }
-      toast('召喚到：' + got.join('、'), 'good'); save(); refreshLair(); renderPanel(); return;
+      toast(t('toast.gacha', { s: got.join(t('common.sep')) }), 'good'); save(); refreshLair(); renderPanel(); return;
     }
-    if (d.buy) { const c = Z.ZTYPES[d.buy].cost; if (S.flesh >= c) { S.flesh -= c; S.army[d.buy] = (S.army[d.buy] || 0) + 1; toast(`吸收了 1 隻${Z.ZTYPES[d.buy].name}`, 'good'); save(); refreshLair(); renderPanel(); } return; }
-    if (d.build) { const lv = S.lair[d.build] || 0, c = Z.lairCost(d.build, lv); if (S.flesh >= c && lv < Z.LAIR[d.build].max) { S.flesh -= c; S.lair[d.build] = lv + 1; UI.sel = d.build; toast(lv ? `${Z.LAIR[d.build].name} 升到 Lv${lv + 1}` : `${Z.LAIR[d.build].name} 蓋好了！`, 'good'); save(); refreshLair(); renderPanel(); } return; }
+    if (d.buy) { const c = Z.ZTYPES[d.buy].cost; if (S.flesh >= c) { S.flesh -= c; S.army[d.buy] = (S.army[d.buy] || 0) + 1; toast(t('toast.buy', { name: Z.zn(d.buy) }), 'good'); save(); refreshLair(); renderPanel(); } return; }
+    if (d.build) { const lv = S.lair[d.build] || 0, c = Z.lairCost(d.build, lv); if (S.flesh >= c && lv < Z.LAIR[d.build].max) { S.flesh -= c; S.lair[d.build] = lv + 1; UI.sel = d.build; toast(lv ? t('toast.lairUp', { name: Z.ln(d.build), lv: lv + 1 }) : t('toast.lairBuilt', { name: Z.ln(d.build) }), 'good'); save(); refreshLair(); renderPanel(); } return; }
     if (d.job) {
       const n = +d.n, lv = S.lair.jobcenter || 0, fee = Z.jobFee(d.job, lv) * n;
-      if (lv >= Z.JOBS[d.job] && (S.army.walker || 0) >= n && S.flesh >= fee) { S.flesh -= fee; S.army.walker -= n; S.army[d.job] = (S.army[d.job] || 0) + n; toast(`${n} 隻行屍轉職成${Z.ZTYPES[d.job].name}！`, 'good'); save(); refreshLair(); renderPanel(); }
+      if (lv >= Z.JOBS[d.job] && (S.army.walker || 0) >= n && S.flesh >= fee) { S.flesh -= fee; S.army.walker -= n; S.army[d.job] = (S.army[d.job] || 0) + n; toast(t('toast.job', { n, name: Z.zn(d.job) }), 'good'); save(); refreshLair(); renderPanel(); }
+      return;
+    }
+    if ('feed' in d) {
+      const F = Z.KING_FEED;
+      if (S.flesh >= F.cost && S.kingLv < Z.KING_MAX) { S.flesh -= F.cost; const up = addKingXp(F.xp); toast(up ? t('toast.kingUp', { lv: S.kingLv }) : t('toast.feed', { xp: F.xp }), 'good'); save(); renderPanel(); }
       return;
     }
     if (d.king) { S.king = d.king; save(); refreshLair(); renderPanel(); return; }
@@ -265,11 +333,11 @@
     if (d.wcnt != null) { const v = p.waves[+d.wcnt], avail = (S.army[v.type] || 0) - usedOf(p, v.type, +d.wcnt); v.count = Math.max(0, Math.min(avail, v.count + +d.d)); save(); renderPanel(); return; }
     if (d.wplace != null) { UI.placing = UI.placing === +d.wplace ? null : +d.wplace; renderPanel(); return; }
     if ('wadd' in d) {
-      const t = Z.ZORDER.find(x => (S.army[x] || 0) - usedOf(p, x, -1) > 0) || 'walker';
+      const k = Z.ZORDER.find(x => (S.army[x] || 0) - usedOf(p, x, -1) > 0) || 'walker';
       // 新的一波先插在預設位置（輪流換角度），之後拖旗子調整
       const pos = Object.values(POS)[p.waves.length % Object.keys(POS).length];
-      p.waves.push({ type: t, count: Math.min(3, (S.army[t] || 0) - usedOf(p, t, -1)), gx: pos[0], gz: pos[1], delay: 0 });
-      UI.placing = null; save(); renderPanel(); toast('拖曳地圖上的旗子調整出生位置'); return;
+      p.waves.push({ type: k, count: Math.min(3, (S.army[k] || 0) - usedOf(p, k, -1)), gx: pos[0], gz: pos[1], delay: 0 });
+      UI.placing = null; save(); renderPanel(); toast(t('toast.dragFlag')); return;
     }
     if ('wauto' in d) { S.plans[UI.level] = defaultPlan(); UI.placing = null; save(); renderPanel(); return; }
     if ('kplace' in d) { UI.placing = UI.placing === 'king' ? null : 'king'; renderPanel(); return; }
@@ -277,17 +345,24 @@
     // 戰鬥
     if (d.bspeed) { UI.speed = +d.bspeed; UI.paused = false; updBattle(); return; }
     if ('bpause' in d) { UI.paused = !UI.paused; updBattle(); return; }
-    if ('retreat' in d) { if (b.classList.contains('arm')) Bt.surrender(B); else { b.classList.add('arm'); b.textContent = '確定撤退？'; } return; }
-    if ('reset' in d) { if (b.classList.contains('arm')) { S = newSave(); save(); goLair(); toast('重新開始'); } else { b.classList.add('arm'); b.textContent = '確定要清掉存檔？'; } return; }
+    if ('retreat' in d) { if (b.classList.contains('arm')) Bt.surrender(B); else { b.classList.add('arm'); b.textContent = t('bt.retreatSure'); } return; }
+    if ('reset' in d) { if (b.classList.contains('arm')) { S = newSave(); save(); goLair(); toast(t('toast.reset')); } else { b.classList.add('arm'); b.textContent = t('levels.resetSure'); } return; }
+  }
+  function onInput(e) {
+    if (e.target.id !== 'bgmVol') return;
+    Z.settings.bgmVol = +e.target.value; Z.saveSettings();
+    const n = $('#bgmVolN'); if (n) n.textContent = e.target.value;
+    if (Z.BGM) Z.BGM.update();
   }
   function onChange(e) {
-    const t = e.target, d = t.dataset;
+    const el = e.target, d = el.dataset;
+    if ('bgmon' in d) { Z.settings.bgmOn = el.checked; Z.saveSettings(); const v = $('#bgmVol'); if (v) v.disabled = !el.checked; if (Z.BGM) Z.BGM.update(); return; }
     if (UI.screen !== 'deploy') return;
     const p = plan();
-    if (d.wtype != null) { const v = p.waves[+d.wtype]; v.type = t.value; v.count = Math.min(v.count, Math.max(0, (S.army[v.type] || 0) - usedOf(p, v.type, +d.wtype))); }
-    if (d.wdelay != null) p.waves[+d.wdelay].delay = +t.value;
-    if ('kon' in d) p.king.on = t.checked;
-    if ('kdelay' in d) p.king.delay = +t.value;
+    if (d.wtype != null) { const v = p.waves[+d.wtype]; v.type = el.value; v.count = Math.min(v.count, Math.max(0, (S.army[v.type] || 0) - usedOf(p, v.type, +d.wtype))); }
+    if (d.wdelay != null) p.waves[+d.wdelay].delay = +el.value;
+    if ('kon' in d) p.king.on = el.checked;
+    if ('kdelay' in d) p.king.delay = +el.value;
     save(); renderPanel();
   }
   function selectBuilding(k, scroll) {
@@ -301,14 +376,14 @@
     if (cell && cell !== 'tap') {
       if (id === 'king') { p.king.gx = cell.x; p.king.gz = cell.z; } else if (p.waves[id]) { p.waves[id].gx = cell.x; p.waves[id].gz = cell.z; }
       UI.placing = null; save();
-    } else if (cell === null) toast('太靠近建築（紅色虛線內）或超出地圖，旗子放回原位', 'bad');
+    } else if (cell === null) toast(t('toast.badDrop'), 'bad');
     renderPanel();
   }
-  function onGround(pt, btn) {
+  function onGround(pt) {
     if (UI.screen === 'lair') { const k = R.pickLair(pt); if (k) selectBuilding(k, true); return; }
     if (UI.screen === 'deploy' && UI.placing != null) {
       const c = Z.worldToCell(pt.x, pt.z);
-      if (!Z.spawnOK(c.x, c.z)) { toast('太靠近建築（紅色虛線內）或超出地圖', 'bad'); return; }
+      if (!Z.spawnOK(c.x, c.z)) { toast(t('toast.badPos'), 'bad'); return; }
       const p = plan();
       if (UI.placing === 'king') { p.king.gx = c.x; p.king.gz = c.z; }
       else { p.waves[UI.placing].gx = c.x; p.waves[UI.placing].gz = c.z; }
@@ -316,8 +391,8 @@
       return;
     }
     if (UI.screen === 'battle' && B && !B.result) {
-      if (Bt.orderKing(B, pt.x, pt.z)) toast('殭屍王，前進！');
-      else toast(B.kingPlan && !B.kingPlan.spawned ? '殭屍王還沒出征' : '殭屍王不在場上', 'bad');
+      if (Bt.orderKing(B, pt.x, pt.z)) toast(t('toast.kingGo'));
+      else toast(B.kingPlan && !B.kingPlan.spawned ? t('toast.kingNotYet') : t('toast.kingAbsent'), 'bad');
     }
   }
   function onHover(pt) {
@@ -349,11 +424,14 @@
   UI.debug = () => ({ S, B }); // 測試用
   function init() {
     S = load();
+    document.documentElement.lang = Z.settings.lang;
     R.init($('#view'), { click: onGround, hover: onHover, drop: onDrop });
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
+    document.addEventListener('input', onInput);
     window.addEventListener('resize', () => R.resize());
     window.addEventListener('beforeunload', save);
+    if (Z.BGM) Z.BGM.init();
     goLair();
     requestAnimationFrame(frame);
   }

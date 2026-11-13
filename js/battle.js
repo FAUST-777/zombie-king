@@ -20,9 +20,9 @@
       blast: T.blast ? Math.round(T.blast * mods.blast) : 0, blastR: T.blastR ? +(T.blastR + mods.blastR).toFixed(1) : 0,
     };
   };
-  Z.kingStats = function (cls, mods) {
-    const K = Z.KINGS[cls];
-    return { hp: Math.round(K.hp * mods.hp), speed: +(K.speed * mods.speed).toFixed(2), bite: Math.round(K.bite * mods.dmg), barrier: Math.round(K.barrier * mods.dmg), range: K.range ? K.range + mods.range : 0, spit: K.spit ? Math.round(K.spit * mods.spit) : 0, spitCd: K.spitCd || 0, aura: K.aura || 0 };
+  Z.kingStats = function (cls, mods, lv) {
+    const K = Z.KINGS[cls], L = (lv || 1) - 1, hp = 1 + Z.KING_LV.hp * L, dm = 1 + Z.KING_LV.dmg * L, sp = 1 + Z.KING_LV.speed * L;
+    return { hp: Math.round(K.hp * mods.hp * hp), speed: +(K.speed * mods.speed * sp).toFixed(2), bite: Math.round(K.bite * mods.dmg * dm), barrier: Math.round(K.barrier * mods.dmg * dm), range: K.range ? +(K.range + mods.range).toFixed(1) : 0, spit: K.spit ? Math.round(K.spit * mods.spit * dm) : 0, spitCd: K.spitCd || 0, aura: K.aura || 0, breaker: K.breaker || 0 };
   };
 
   function makeZombie(B, type, l, x, z, converted) {
@@ -33,10 +33,12 @@
     };
   }
   function makeKing(B, cls, l, x, z) {
-    const s = Z.kingStats(cls, B.mods);
-    return { id: uid++, type: 'king', king: cls, isKing: true, l, x, z, hp: s.hp, maxHp: s.hp, speed: s.speed, bite: s.bite, barrier: s.barrier, range: s.range, spit: s.spit, spitCd: s.spitCd, aura: s.aura, cd: 0, face: 0, anim: 0, state: 'move', r: 0.3 };
+    const s = Z.kingStats(cls, B.mods, B.kingLv);
+    return { id: uid++, type: 'king', king: cls, isKing: true, l, x, z, hp: s.hp, maxHp: s.hp, speed: s.speed, bite: s.bite, barrier: s.barrier, range: s.range, spit: s.spit, spitCd: s.spitCd, aura: s.aura, breaker: s.breaker, smashT: 0, cd: 0, face: 0, anim: 0, state: 'move', r: 0.3 };
   }
-  const log = (B, text, kind) => { B.log.unshift({ t: B.t, text, kind: kind || '' }); if (B.log.length > 60) B.log.pop(); };
+  // 戰況日誌存 key＋參數，顯示時才翻譯（切換語言會跟著換）
+  const log = (B, k, p, kind) => { B.log.unshift({ t: B.t, k, p: p || {}, kind: kind || '' }); if (B.log.length > 60) B.log.pop(); };
+  const zname = z => z.isKing ? { k: `king.${z.king}.name` } : { k: `zt.${z.type}.name` };
   const fx = (B, e) => B.fx.push(e);
 
   // ---- 開戰 ----
@@ -46,21 +48,21 @@
       lv, levelIdx, w, mods: Z.mods(save), wallBonus: save.lair.bombshop || 0, t: 0, zombies: [], humans: [], proj: [], fx: [], log: [],
       waves: plan.waves.map((v, i) => Object.assign({ spawned: false, n: i + 1 }, v)).filter(v => v.count > 0 && v.gx != null),
       kingPlan: plan.king && plan.king.on && plan.king.gx != null ? Object.assign({ spawned: false }, plan.king) : null,
-      kingCls: save.king, conv: 0, killed: {}, used: {}, fields: {}, fieldT: 0, result: null, kingOrder: null,
+      kingCls: save.king, kingLv: save.kingLv || 1, kingConv: 0, conv: 0, killed: {}, used: {}, fields: {}, fieldT: 0, result: null, kingOrder: null,
     };
     lv.gunners.forEach(([wp, post], n) => {
       const [l, x, z] = Z.POSTS[post], p = Z.cellToWorld(l, x, z), W = Z.WEAPONS[wp];
-      B.humans.push({ r: 0.22, id: uid++, kind: 'gunner', name: `${W.name}手 ${n + 1}`, weapon: wp, l, x: p.x, z: p.z, resist: Z.HUMAN_RESIST.gunner * (lv.armor || 1), maxResist: Z.HUMAN_RESIST.gunner * (lv.armor || 1), mag: W.mag, cd: Z.rnd(0, 0.6), reload: 0, jam: 0, face: 0, anim: 0 });
+      B.humans.push({ r: 0.22, id: uid++, kind: 'gunner', nameP: { w: { k: `wp.${wp}.name` }, n: n + 1 }, weapon: wp, l, x: p.x, z: p.z, resist: Z.HUMAN_RESIST.gunner * (lv.armor || 1), maxResist: Z.HUMAN_RESIST.gunner * (lv.armor || 1), mag: W.mag, cd: Z.rnd(0, 0.6), reload: 0, jam: 0, face: 0, anim: 0 });
     });
     const used = new Set(Object.values(Z.POSTS).map(p => p.join(',')));
     const free = [];
     for (let z = Z.BLD.z0 + 1; z < Z.BLD.z1; z++) for (let x = Z.BLD.x0 + 1; x < Z.BLD.x1; x++) if (Z.standable(w, 0, x, z) && !used.has(`0,${x},${z}`)) free.push([x, z]);
     for (let i = 0; i < lv.civ; i++) {
       const [x, z] = free.splice(Math.floor(Math.random() * free.length), 1)[0], p = Z.cellToWorld(0, x, z);
-      B.humans.push({ r: 0.22, id: uid++, kind: 'civ', name: '店員／客人', l: 0, x: p.x, z: p.z, resist: Z.HUMAN_RESIST.civ, maxResist: Z.HUMAN_RESIST.civ, face: Z.rnd(0, 6), anim: 0, think: 0, tx: p.x, tz: p.z });
+      B.humans.push({ r: 0.22, id: uid++, kind: 'civ', l: 0, x: p.x, z: p.z, resist: Z.HUMAN_RESIST.civ, maxResist: Z.HUMAN_RESIST.civ, face: Z.rnd(0, 6), anim: 0, think: 0, tx: p.x, tz: p.z });
     }
     B.totalHumans = B.humans.length;
-    log(B, `進攻 ${lv.name}！`, 'big');
+    log(B, 'log.start', { lv: { k: `lv.${levelIdx}.name` } }, 'big');
     return B;
   };
 
@@ -75,7 +77,9 @@
     w.barriers.forEach(b => { if (b.hp > 0) b.cells.forEach(([x, z]) => src.push([Z.idx(0, x, z), b.kind === 'door' ? 0 : 3])); });
     if (src.length) w.walls.forEach(([x, z]) => { if (w.k[0][z * Z.W + x] === Z.K.WALL) src.push([Z.idx(0, x, z), w.wallHit[z * Z.W + x] ? 0 : 9]); });
     B.fields.door = src.length ? Z.field(w, src) : null;
-    if (B.kingOrder) B.fields.king = Z.field(w, [Z.idx(B.kingOrder.l, B.kingOrder.x, B.kingOrder.z)]);
+    // 破牆者：一樣往人類走，但完好的門窗對牠來說很便宜（打一下就破），會直接破門抄近路
+    B.fields.bar = B.kingCls === 'breaker' ? Z.field(w, alive.map(h => { const c = cellOf(h); return Z.idx(c.l, c.x, c.z); }), { cheapBar: true }) : null;
+    if (B.kingOrder) B.fields.king = Z.field(w, [Z.idx(B.kingOrder.l, B.kingOrder.x, B.kingOrder.z)], { cheapBar: B.kingCls === 'breaker' });
   }
   Bt.orderKing = function (B, wx, wz) {
     const k = B.zombies.find(z => z.isKing && z.hp > 0);
@@ -83,7 +87,7 @@
     const c = Z.worldToCell(wx, wz);
     if (!Z.inMap(c.x, c.z)) return false;
     B.kingOrder = { l: 0, x: c.x, z: c.z, wx, wz };
-    B.fields.king = Z.field(B.w, [Z.idx(0, c.x, c.z)]);
+    B.fields.king = Z.field(B.w, [Z.idx(0, c.x, c.z)], { cheapBar: B.kingCls === 'breaker' });
     return true;
   };
 
@@ -108,18 +112,19 @@
     }
     return best;
   }
-  function turnHuman(B, h) {
+  function turnHuman(B, h, byKing) {
     h.turning = Z.TURN_TIME; h.resist = 0;
-    log(B, `${h.kind === 'gunner' ? h.name : '一位' + h.name}被感染了！`, 'conv');
+    if (byKing) B.kingConv++;
+    if (h.kind === 'gunner') log(B, 'log.gunTurn', { name: { k: 'gun.name', p: h.nameP } }, 'conv'); else log(B, 'log.civTurn', null, 'conv');
   }
-  function hurtHuman(B, h, amount) {
+  function hurtHuman(B, h, amount, byKing) {
     if (h.turning) return;
     h.resist -= amount;
-    if (h.resist <= 0) turnHuman(B, h);
+    if (h.resist <= 0) turnHuman(B, h, byKing);
   }
   function breakBarrier(B, b, by) {
     b.hp = 0;
-    log(B, `${b.name}被${by}打破了！`, 'big');
+    log(B, 'log.barBreak', { bar: { k: `bar.${b.id}` }, by }, 'big');
     fx(B, { kind: 'break', bar: b.idx, t: 0 });
   }
   function explode(B, z) {
@@ -131,7 +136,7 @@
       w.barriers.forEach(b => {
         if (b.hp <= 0) return;
         const hit = b.cells.some(([cx, cz]) => { const p = Z.cellToWorld(0, cx, cz); return Math.hypot(p.x - z.x, p.z - z.z) <= R + 0.5; });
-        if (hit) breakBarrier(B, b, '爆破屍');
+        if (hit) breakBarrier(B, b, { k: 'zt.bomber.name' });
       });
       // 牆壁：貼著炸才有用，要炸兩次才破
       const wr = Z.WALL_BLAST_R + 0.15 * (B.wallBonus || 0);
@@ -145,8 +150,8 @@
         if (w.wallHit[i] >= Z.WALL_HITS) { w.k[0][i] = Z.K.FLOOR; w.rubble[i] = 1; broke++; fx(B, { kind: 'wall', x: cx, z: cz, broken: true, t: 0 }); }
         else { cracked++; fx(B, { kind: 'wall', x: cx, z: cz, broken: false, t: 0 }); }
       });
-      if (broke) { log(B, `牆壁被炸出 ${broke} 格大洞！`, 'big'); B.fieldT = 0; }
-      else if (cracked) log(B, `牆壁被炸裂了（再炸一次就破）`);
+      if (broke) { log(B, 'log.wallHole', { n: broke }, 'big'); B.fieldT = 0; }
+      else if (cracked) log(B, 'log.wallCrack');
     }
     B.humans.forEach(h => { if (dist3(h, z) <= R) hurtHuman(B, h, 70); });
     z.hp = 0; z.dead = 'used';
@@ -165,7 +170,7 @@
     if (h && (h.biters < 2 || z.isKing)) {
       h.biters++;
       z.state = 'bite'; z.face = Math.atan2(h.x - z.x, h.z - z.z);
-      hurtHuman(B, h, z.bite * mul * dt);
+      hurtHuman(B, h, z.bite * mul * dt, z.isKing);
       return;
     }
     // 2. 遠程感染（噴吐屍、劇毒屍王）
@@ -189,6 +194,7 @@
     // 3. 移動（照距離場下坡走）
     let field = B.fields.human;
     if (z.isKing && B.kingOrder) field = B.fields.king;
+    else if (z.breaker && B.fields.bar) field = B.fields.bar;
     else if (z.type === 'bomber' && B.fields.door) field = B.fields.door;
     if (!field) { z.state = 'idle'; return; }
     const c = cellOf(z);
@@ -211,9 +217,14 @@
       z.state = 'smash';
       const p = Z.cellToWorld(t.l, t.x, t.z);
       z.face = Math.atan2(p.x - z.x, p.z - z.z);
+      if (z.breaker) { // 破牆者：蓄力一下，門窗直接破
+        z.smashT += dt; b.hitT = 0.15;
+        if (z.smashT >= z.breaker) { z.smashT = 0; fx(B, { kind: 'smash', x: p.x, z: p.z, t: 0 }); breakBarrier(B, b, zname(z)); }
+        return;
+      }
       b.hp -= z.barrier * mul * dt;
       b.hitT = 0.15;
-      if (b.hp <= 0) breakBarrier(B, b, z.isKing ? '殭屍王' : Z.ZTYPES[z.type].name);
+      if (b.hp <= 0) breakBarrier(B, b, zname(z));
       return;
     }
     const p = Z.cellToWorld(t.l, t.x, t.z);
@@ -287,7 +298,7 @@
     h.face = Math.atan2(tgt.x - h.x, tgt.z - h.z);
     if (h.cd > 0) return;
     h.cd = 1 / W.rate;
-    if (Math.random() < W.jam) { h.jam = Z.UNJAM; h.status = 'jam'; log(B, `${h.name} 卡彈了！`, 'good'); return; }
+    if (Math.random() < W.jam) { h.jam = Z.UNJAM; h.status = 'jam'; log(B, 'log.jam', { name: { k: 'gun.name', p: h.nameP } }, 'good'); return; }
     h.mag--;
     for (let p = 0; p < W.pellets; p++) {
       const hit = Math.random() < W.acc * (1 - 0.35 * bd / W.range);
@@ -298,7 +309,7 @@
         if (tgt.hp <= 0 && !tgt.dead) {
           tgt.dead = 'killed';
           B.killed[tgt.type] = (B.killed[tgt.type] || 0) + 1;
-          if (tgt.isKing) log(B, '殭屍王倒下了！', 'bad');
+          if (tgt.isKing) log(B, 'log.kingDown', null, 'bad');
           if (tgt.type === 'bomber') explode(B, tgt); // 爆破屍被打死也會炸
         }
       } else {
@@ -336,13 +347,13 @@
     B.t += dt;
     // 出兵
     B.waves.forEach(v => {
-      if (!v.spawned && B.t >= v.delay) { v.spawned = true; spawnAround(B, v.type, v.gx, v.gz, v.count); log(B, `第 ${v.n} 波：${Z.ZTYPES[v.type].name} ×${v.count} 出動`); }
+      if (!v.spawned && B.t >= v.delay) { v.spawned = true; spawnAround(B, v.type, v.gx, v.gz, v.count); log(B, 'log.wave', { n: v.n, type: { k: `zt.${v.type}.name` }, c: v.count }); }
     });
     if (B.kingPlan && !B.kingPlan.spawned && B.t >= B.kingPlan.delay) {
       B.kingPlan.spawned = true;
       const p = Z.cellToWorld(0, B.kingPlan.gx, B.kingPlan.gz);
       B.zombies.push(makeKing(B, B.kingCls, 0, p.x, p.z));
-      log(B, `${Z.KINGS[B.kingCls].name}親自出征！`, 'big');
+      log(B, 'log.kingOut', { king: { k: `king.${B.kingCls}.name` } }, 'big');
     }
     B.humans.forEach(h => { h.biters = 0; }); // 一個人同時最多被 2 隻咬
     B.fieldT -= dt;
@@ -369,7 +380,7 @@
       if (p.t >= p.dur) {
         p.done = true;
         const h = B.humans.find(x => x.id === p.target);
-        if (h && !h.turning) { hurtHuman(B, h, p.amt); fx(B, { kind: 'splash', x: h.x, y: h.l * Z.FLOOR_H + 1, z: h.z, t: 0 }); }
+        if (h && !h.turning) { hurtHuman(B, h, p.amt, p.king); fx(B, { kind: 'splash', x: h.x, y: h.l * Z.FLOOR_H + 1, z: h.z, t: 0 }); }
       }
     });
     B.proj = B.proj.filter(p => !p.done);
@@ -378,8 +389,8 @@
     const alive = B.zombies.filter(z => z.hp > 0).length;
     const pending = B.waves.some(v => !v.spawned) || (B.kingPlan && !B.kingPlan.spawned);
     if (!B.humans.length) finish(B, true);
-    else if (!alive && !pending) finish(B, false, '殭屍全滅');
-    else if (B.t >= Z.TIME_LIMIT) finish(B, false, '時間到');
+    else if (!alive && !pending) finish(B, false, 'why.dead');
+    else if (B.t >= Z.TIME_LIMIT) finish(B, false, 'why.time');
   };
 
   function finish(B, win, why) {
@@ -387,8 +398,10 @@
     B.zombies.forEach(z => { if (z.hp > 0 && !z.isKing && !z.converted) survivors[z.type] = (survivors[z.type] || 0) + 1; });
     const convAlive = B.zombies.filter(z => z.hp > 0 && z.converted).length;
     const flesh = B.conv * 15 + (win ? B.lv.reward : 0);
-    B.result = { win, why, conv: B.conv, convAlive, survivors, flesh, time: B.t };
-    log(B, win ? '據點淪陷！全員感染！' : `進攻失敗（${why}）`, win ? 'big' : 'bad');
+    const kingWent = !!(B.kingPlan && B.kingPlan.spawned);
+    B.result = { win, why, conv: B.conv, kingConv: B.kingConv, convAlive, survivors, flesh, time: B.t, kingWent };
+    B.result.kingXp = kingWent ? Z.kingXpGain(B.result, B.levelIdx) : 0;
+    if (win) log(B, 'log.win', null, 'big'); else log(B, 'log.lose', { why: { k: why } }, 'bad');
   }
-  Bt.surrender = B => { if (!B.result) finish(B, false, '撤退'); };
+  Bt.surrender = B => { if (!B.result) finish(B, false, 'why.retreat'); };
 })();
