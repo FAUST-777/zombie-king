@@ -147,3 +147,19 @@ a.donate:hover { background: #d84a7e; }
 @keyframes splashDark { to { background: #000; } }
 @keyframes splashLogo { 0% { opacity: 0; } 30%, 75% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes splashTitle { 0% { opacity: 0; transform: scale(1.25); filter: blur(6px); } 100% { opacity: 1; transform: none; filter: none; } }
+
+/* 取名、劇情 */
+.story { text-align: left; }
+.story h2 { color: var(--toxic); }
+.story .pg { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.story .line { font-size: 17px; line-height: 1.75; min-height: 120px; margin: 4px 0 12px; white-space: pre-line; }
+.story .punch { font-size: 22px; font-weight: 900; color: #ff5a5a; text-align: center; text-shadow: 0 0 12px rgba(255, 60, 60, .45); margin: 6px 0 14px; }
+.text-input { width: 100%; background: #1a1e26; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; font: inherit; font-size: 16px; }
+.text-input:focus { outline: none; border-color: var(--toxic); }
+.text-input.code { height: 110px; font-size: 11px; font-family: ui-monospace, Menlo, monospace; resize: vertical; margin: 8px 0; }
+.nrow { display: flex; justify-content: space-between; margin: 4px 0 8px; }
+.filebtn { display: inline-block; background: #2c3341; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+.filebtn:hover { border-color: var(--toxic); }
+.kname { color: var(--gold); }
+.fear { color: #c9a0ff; }
+.hrow.boss b { color: #ff5a5a; }

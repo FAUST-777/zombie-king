@@ -11,17 +11,21 @@ window.Z = window.Z || {};
     runner: { name: '狂奔屍', hp: 240, speed: 4.0, bite: 16, barrier: 8, color: 0xa8c46a, cloth: 0xb0433a, scale: 0.92, cost: 40, weight: 20, desc: '跑超快，適合繞到後門、衝進去咬人' },
     tank: { name: '肉盾屍', hp: 1500, speed: 1.1, bite: 26, barrier: 50, color: 0x4f6b3a, cloth: 0x3a3f4a, scale: 1.45, cost: 90, weight: 12, desc: '血超厚、拆門很快，走前面幫大家擋子彈' },
     bomber: { name: '爆破屍', hp: 280, speed: 2.3, bite: 10, barrier: 12, color: 0x8f8a45, cloth: 0x6b5a3a, scale: 1.05, cost: 60, weight: 10, blast: 750, blastR: 3, desc: '自動衝去炸門（沒門就炸窗），範圍爆炸也會傷人' },
-    spitter: { name: '噴吐屍', hp: 300, speed: 1.5, bite: 10, barrier: 8, color: 0x5fb070, cloth: 0x4a5a3a, scale: 1.0, cost: 70, weight: 8, range: 9, spit: 35, spitCd: 2.5, desc: '遠距離吐感染酸液，可以隔著窗戶感染人類' },
+    spitter: { name: '噴吐屍', hp: 255, speed: 1.5, bite: 10, barrier: 8, color: 0x5fb070, cloth: 0x4a5a3a, scale: 1.0, cost: 80, weight: 8, range: 9, spit: 35, spitCd: 2.5, desc: '遠距離吐感染酸液，可以隔著窗戶感染人類' },
+    // ---- 特殊兵種（比較貴、召喚機率低、職訓局不能轉）----
+    uiux: { name: 'UIUX 美術屍', hp: 300, speed: 4.0, bite: 16, barrier: 8, color: 0xb59adf, cloth: 0x7a3fb0, scale: 0.92, cost: 120, weight: 3, dodge: 0.15, fear: 30, special: true, desc: '同狂奔屍但 HP +25%、15% 閃子彈；咬到的人陷入恐懼 30 秒（換彈 2 倍、卡彈 +50%、移動 -30%）' },
+    pm: { name: 'PM 殭屍', hp: 1500, speed: 2.6, bite: 26, barrier: 50, color: 0x7f9a62, cloth: 0xf2f2f2, scale: 1.45, cost: 180, weight: 2, taunt: 6, special: true, desc: '同肉盾屍但走很快，會發出挑釁：6 格內的槍手強制打 PM' },
+    engineer: { name: '工程師殭屍', hp: 322, speed: 2.3, bite: 10, barrier: 12, color: 0x9a9a5a, cloth: 0x2f5f8f, scale: 1.05, cost: 130, weight: 3, blast: 750, blastR: 3, dodge: 0.2, special: true, desc: '同爆破屍但 HP +15%、20% 閃子彈' },
   };
-  Z.ZORDER = ['walker', 'runner', 'tank', 'bomber', 'spitter'];
+  Z.ZORDER = ['walker', 'runner', 'tank', 'bomber', 'spitter', 'uiux', 'pm', 'engineer'];
   // 被咬轉化的人類 → 行屍
   Z.INFECTED = 'walker';
 
   // ---- 殭屍王職業 ----
   Z.KINGS = {
-    brute: { name: '狂暴屍王', desc: '近戰坦克：血最厚、咬最痛，可以衝第一個扛子彈', hp: 3600, speed: 2.6, bite: 55, barrier: 70 },
+    brute: { name: '肉魁儡', desc: '近戰坦克：血最厚、咬最痛；全地圖挑釁 5 秒（冷卻 5 秒），被挑釁的槍手只能打牠、命中率 -15%', hp: 3600, speed: 2.6, bite: 55, barrier: 70, taunt: { on: 5, cd: 5, acc: 0.85 } },
     toxic: { name: '劇毒屍王', desc: '遠程職業：射程 11 的強力感染酸液，躲在後面也能感染', hp: 2200, speed: 2.4, bite: 35, barrier: 30, range: 11, spit: 70, spitCd: 1.6 },
-    herald: { name: '號令屍王', desc: '光環：附近 6 格殭屍攻擊 +30%、每秒回血 2%', hp: 2600, speed: 2.5, bite: 45, barrier: 40, aura: 6 },
+    herald: { name: '號令屍王', desc: '號令全場：所有殭屍攻擊 +30%、每秒回血 2%（不限距離）', hp: 2600, speed: 2.5, bite: 45, barrier: 40, aura: 999 },
     breaker: { name: '破牆者', desc: '一拳拆門：門窗打一下就破（蓄力 0.5 秒），但血量、速度、咬人都偏弱', hp: 1700, speed: 2.3, bite: 24, barrier: 0, breaker: 0.5 },
   };
   Z.KING_ORDER = ['brute', 'toxic', 'herald', 'breaker'];
@@ -41,8 +45,14 @@ window.Z = window.Z || {};
     smg: { name: '衝鋒槍', dmg: 17, rate: 8, mag: 30, reload: 2.2, acc: 0.45, jam: 0.04, range: 11, pellets: 1 },
     sniper: { name: '狙擊槍', dmg: 320, rate: 1, mag: 1, reload: 4, acc: 0.92, jam: 0.01, range: 30, pellets: 1 },     // 一發一換彈
     lmg: { name: 'P98 機槍', dmg: 22, rate: 10, mag: 50, reload: 5, acc: 0.5, jam: 0.03, range: 16, pellets: 1 },
+    rocket: { name: '火箭炮', dmg: 380, rate: 1, mag: 1, reload: 18, acc: 0.85, jam: 0.01, range: 24, pellets: 1, splash: 2.2 }, // 小範圍爆炸
+    ak87: { name: 'AK-87', dmg: 60, rate: 6, mag: 40, reload: 2, acc: 0.78, jam: 0.01, range: 18, pellets: 1 },            // 國防部長
+    impshotgun: { name: '帝國散彈槍', dmg: 26, rate: 0.9, mag: 8, reload: 3.2, acc: 0.58, jam: 0.02, range: 9, pellets: 6 }, // 禁衛軍
     hmg: { name: 'M248 重機槍', dmg: 30, rate: 12, mag: 100, reload: 10, acc: 0.5, jam: 0.02, range: 20, pellets: 1 },
   };
+  // 特殊人類（拿某些槍的就是特殊兵種）：抵抗力倍率、名字
+  Z.HUMAN_SPECIAL = { ak87: { resist: 5, name: 'boss.minister', boss: true }, impshotgun: { resist: 2.2, name: 'boss.guard', elite: true } };
+  Z.FEAR = { reload: 2, jam: 1.5, move: 0.7 }; // 恐懼：換彈時間 ×2、卡彈率 ×1.5、移動 ×0.7
   Z.UNJAM = 1.8;           // 排除卡彈要幾秒
   Z.HUMAN_RESIST = { gunner: 220, civ: 110 }; // 人類抵抗力（被咬／被吐到 0 就變殭屍）
   Z.TURN_TIME = 1.2;       // 變身時間
@@ -62,7 +72,8 @@ window.Z = window.Z || {};
   Z.LAIR_ORDER = ['treadmill', 'gym', 'teeth', 'bombshop', 'acid', 'hatchery', 'jobcenter'];
   // 職訓局：行屍轉職（要幾級才能轉）
   Z.JOBS = { runner: 1, bomber: 1, spitter: 2, tank: 3 };
-  Z.jobFee = (t, lv) => Math.round((Z.ZTYPES[t].cost - Z.ZTYPES.walker.cost) * 0.75 * (lv >= 4 ? 0.7 : 1));
+  Z.JOB_FEE = { runner: 15, bomber: 30, spitter: 40, tank: 55 }; // 學費（Lv4 打 7 折）
+  Z.jobFee = (t, lv) => Math.round(Z.JOB_FEE[t] * (lv >= 4 ? 0.7 : 1));
   Z.lairCost = (k, lv) => Z.LAIR[k].base * (lv + 1);
 
   // ---- 召喚 ----
@@ -290,14 +301,14 @@ window.Z = window.Z || {};
           '##w####w#,,#w####w##',
           '=,,,,,,,,,,,,,,,,,,=',
           '=,,6,,,,,,,,,,,,6,,=',
-          '=,,,,,,,,,,,,,,,,,,=',
+          '=,,,,,,,,8,,,,,,,,,=',
           '===================='], 1),
         nest(13, 35, 6), S(37, 35, ['====', '=.3=', '====']),
         ...tower(10, 10, 5), ...tower(40, 10, 5), ...tower(10, 40, 7), ...tower(40, 40, 7),
         S(20, 31, ['x..x']), S(31, 31, ['x..x']), S(2, 30, ['xx']), S(49, 20, ['xx']),
       ] },
     { // 8. 軍事基地：大圍牆兩道鐵門、兩棟營房、兩層指揮碉堡、四座瞭望台、沙包陣地
-      size: 66, bar: 2.4, armor: 2.6, fire: 5.4, civ: 5, reward: 2500, time: 600,
+      size: 66, bar: 2.4, armor: 2.6, fire: 4.3, civ: 5, reward: 2500, time: 600,
       stamps: shift([
         S(5, 5, ring(50, 50)), S(29, 54, ['GG']), S(5, 29, ['G', 'G']),
         S(10, 12, [
@@ -338,12 +349,53 @@ window.Z = window.Z || {};
           'w,,,,,,,,,,,,w',
           '#####,,,######',
           '=,,,,,,,,,,,,=',
-          '=,,3,,,,,,3,,=',
+          '=,,3,,8,,,3,,=',
           '=============='], 1),
         nest(14, 42, 6), nest(42, 42, 6), nest(20, 25, 3), S(37, 25, ['====', '=.3=', '====']),
         ...tower(7, 7, 5), ...tower(49, 7, 5), ...tower(7, 49, 7), ...tower(49, 49, 7),
         S(14, 30, ['xx..xx']), S(40, 30, ['xx..xx']), S(-2, 20, ['xx']), S(59, 40, ['x', 'x']),
       ], 3) },
+    { // 9. 國防部（最終關）：三圈迷宮圍籬（缺口錯開＋擋牆）→ 內圍牆鐵門 → 兩層主建築；國防部長（BOSS）在正中間的辦公室
+      size: 80, bar: 2.6, armor: 2.6, fire: 3.0, civ: 6, reward: 4000, time: 720, final: true,
+      stamps: [
+        S(8, 8, ring(64, 64)), S(37, 71, ['....']), S(37, 8, ['....']),                     // 外圈：上下有缺口
+        S(12, 12, ring(56, 56)), S(12, 38, ['.', '.', '.', '.']), S(67, 38, ['.', '.', '.', '.']), // 中圈：左右有缺口
+        S(16, 16, ring(48, 48)), S(39, 63, ['GG']), S(39, 16, ['GG']),                      // 內圍牆：前後鐵門
+        S(52, 68, ['=', '=', '=']), S(27, 9, ['=', '=', '=']), S(13, 30, ['===']), S(64, 50, ['===']), // 迷宮擋牆：逼你繞遠路
+        S(28, 30, [
+          '####w####w##dd##w####w##',
+          '#,,,,,,,#,,,,,,,#,,,,,^#',
+          '#,t,t,t,#,,E,,E,#,t,t,,#',
+          'w,,3,,,,d,,,M,,,d,,,4,,w',
+          '#,t,t,t,#,,E,,E,#,t,t,,#',
+          '#,,,,,,,#,,,,,,,#,,,,,,#',
+          '###d#######dd#######d###',
+          'w,,,,,,,,,,,,,,,,,,,,,,w',
+          '#,,E,,,,,,,,,,,,,,,,E,,#',
+          '#,,,,cccccccc,,,,,,,,,,#',
+          '#,,2,,,,1,,,,,,1,,,,2,,#',
+          'w,,,,,,,,,,,,,,,,,,,,,,w',
+          '#,,4,,,,,,,,,,,,,,,,,4,#',
+          '####w###w##DD##w###w####']),
+        S(28, 30, [
+          '##w####w####w####w####w#',
+          '#,,,,,,,,,,,,,,,,,,,,,v#',
+          'w,3,,,,,,,5,,,,5,,,,,3,w',
+          '#,,,,,,,,,,,,,,,,,,,,,,#',
+          'w,,,,,,5,,,,,,,,,,5,,,,w',
+          '#,,,,,,,,,,,,,,,,,,,,,,#',
+          '#########,,,,,##########',
+          '=,,,,,,,,,,,,,,,,,,,,,,=',
+          '=,,8,,,,,,,,,,,,,,,,8,,=',
+          '=,,,,,,,6,,,,,,6,,,,,,,=',
+          '=,,,,,,,,,,,,,,,,,,,,,,=',
+          '=,,8,,,,,,,,,,,,,,,,,8,=',
+          '=,,,,,,,,,,,,,,,,,,,,,,=',
+          '========================'], 1),
+        ...tower(18, 18, 5), ...tower(58, 18, 5), ...tower(18, 58, 7), ...tower(58, 58, 7),
+        nest(22, 47, 6), nest(54, 47, 8), nest(22, 24, 'E'), nest(54, 24, 'E'),
+        S(24, 52, ['xx..xx']), S(46, 52, ['xx..xx']), S(2, 30, ['xx']), S(76, 46, ['x', 'x']),
+      ] },
   ];
 
   Z.DONATE_URL = 'https://www.paypal.com/paypalme/doge9687';

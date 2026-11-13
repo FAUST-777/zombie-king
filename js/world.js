@@ -3,8 +3,10 @@
 // 一樓字元：.地面  ,室內地板  #牆  =矮牆（擋路不擋視線）  ^樓梯（接二樓的 v）
 //           D大門  d門  w窗  G鐵門（同字元相連的格子算同一扇）
 //           S貨架 c櫃台 b床 t桌子 x車／箱子 p加油機 T樹 L瞭望台腳（都是障礙物）
-//           1~7 槍手（1手槍 2霰彈槍 3步槍 4衝鋒槍 5狙擊槍 6 P98機槍 7 M248重機槍）；旁邊是室內地板就站室內，否則站室外
-// 二樓字元：空白＝空中  ,地板  #牆  w玻璃窗（不能走、看得穿）  =欄杆／女兒牆  v樓梯  1~7 槍手
+//           1~8 槍手（1手槍 2霰彈槍 3步槍 4衝鋒槍 5狙擊槍 6 P98機槍 7 M248重機槍 8火箭炮）、E 禁衛軍（帝國散彈槍）、M 國防部長（AK-87）
+//           旁邊是室內地板就站室內，否則站室外
+// 二樓字元：空白＝空中  ,地板  #牆  w玻璃窗（不能走、看得穿）  =欄杆／女兒牆  v樓梯  槍手同上
+// 瞭望台這種「下面是地面」的二樓地板，殭屍可以慢慢爬上去（攀爬連結）
 (function () {
   const Z = window.Z;
   let W = 36;                  // 地圖邊長（每關不同，buildWorld 時設定）
@@ -12,7 +14,7 @@
   Z.W = W; Z.FLOOR_H = FLOOR_H;
   const VOID = 0, GROUND = 1, FLOOR = 2, WALL = 3, OBST = 4, BAR = 5, LOW = 6, GLASS = 7;
   Z.K = { VOID, GROUND, FLOOR, WALL, OBST, BAR, LOW, GLASS };
-  Z.GUN_DIGIT = { 1: 'pistol', 2: 'shotgun', 3: 'rifle', 4: 'smg', 5: 'sniper', 6: 'lmg', 7: 'hmg' };
+  Z.GUN_DIGIT = { 1: 'pistol', 2: 'shotgun', 3: 'rifle', 4: 'smg', 5: 'sniper', 6: 'lmg', 7: 'hmg', 8: 'rocket', E: 'impshotgun', M: 'ak87' };
   const BAR_DEF = { D: { kind: 'door', hp: 900 }, d: { kind: 'door', hp: 650 }, w: { kind: 'window', hp: 240 }, G: { kind: 'gate', hp: 1400 } };
   const OBST_CH = 'ScbtxpTL';
 
@@ -86,7 +88,12 @@
       const h = wl(x - 1, z) && wl(x + 1, z), v = wl(x, z - 1) && wl(x, z + 1);
       if ((h && !wl(x, z - 1) && !wl(x, z + 1)) || (v && !wl(x - 1, z) && !wl(x + 1, z))) walls.push([x, z]);
     }
-    const links = ups.map((u, i) => [u, downs[i]]).filter(l => l[1] != null);
+    // 連結：[一樓節點, 二樓節點, 尋路成本, 攀爬秒數]；樓梯 0 秒，瞭望台這種「下面是地面」的高台要爬 3.5 秒
+    const links = ups.map((u, i) => [u, downs[i], 4, 0]).filter(l => l[1] != null);
+    for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
+      const j = z * W + x;
+      if (k[1][j] === FLOOR && k[0][j] === GROUND) links.push([idx(0, x, z), idx(1, x, z), 14, Z.CLIMB_TIME || 3.5]);
+    }
     const w = { W, lv, ch, k, bar, barriers, links, walls, posts, wallHit: new Uint8Array(N), rubble: new Uint8Array(N) };
     w.spawn = spawnMask(w);
     Z.lastWorld = w;
@@ -149,7 +156,7 @@
   // Dijkstra 距離場：sources = 節點 index（或 [index, 起始成本]）陣列；回傳 Float64Array
   //   opt.cheapBar：門窗很便宜（破牆者）；opt.lowPass：矮牆當成可以穿過（人類躲在矮牆後面時，近戰殭屍至少走到牆邊）
   Z.field = function (w, sources, opt) {
-    const cheap = !!(opt && opt.cheapBar), lowPass = !!(opt && opt.lowPass);
+    const cheap = !!(opt && opt.cheapBar), lowPass = !!(opt && opt.lowPass), noClimb = !!(opt && opt.noClimb); // noClimb：不走攀爬連結
     // 一定要 Float64：Float32 會把距離四捨五入，跟堆積裡的 64 位元數字比較時會漏掉格子、重複推入幾十萬次
     const N = 2 * W * W, dist = new Float64Array(N).fill(Infinity);
     const heap = []; // [d, i]
@@ -169,9 +176,10 @@
         const ni = idx(l, nx, nz), nd = d + ci * (dx && dz ? 1.414 : 1);
         if (nd < dist[ni]) { dist[ni] = nd; push(nd, ni); }
       }
-      for (const [a, b] of w.links) {
+      for (const [a, b, lc, climb] of w.links) {
+        if (noClimb && climb) continue;
         const o = i === a ? b : i === b ? a : -1;
-        if (o >= 0 && d + 4 < dist[o]) { dist[o] = d + 4; push(d + 4, o); }
+        if (o >= 0 && d + lc < dist[o]) { dist[o] = d + lc; push(d + lc, o); }
       }
     }
     return dist;

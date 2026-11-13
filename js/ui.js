@@ -8,8 +8,9 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------------- 存檔 ----------------
-  function newSave() { return { v: 1, flesh: Z.START.flesh, army: Object.assign({}, Z.START.army), lair: {}, king: Z.START.king, kingLv: 1, kingXp: 0, unlocked: 1, plans: {}, stats: { wins: 0, conv: 0, raids: 0 } }; }
-  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 無痕模式 */ } }
+  function newSave() { return { v: 1, name: '', flesh: Z.START.flesh, army: Object.assign({}, Z.START.army), lair: {}, king: Z.START.king, kingLv: 1, kingXp: 0, unlocked: 1, plans: {}, stats: { wins: 0, conv: 0, raids: 0 } }; }
+  let noSave = false; // 匯入存檔、重新載入前停止自動存檔，免得被舊進度蓋回去
+  function save() { if (noSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 無痕模式 */ } }
   function load() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) return Object.assign(newSave(), s); } catch (e) { /* 壞檔 */ } return newSave(); }
   function toast(msg, kind) {
     const el = $('#toast'); el.textContent = msg; el.className = kind || ''; el.hidden = false;
@@ -51,10 +52,11 @@
       ${Z.ZORDER.map(k => `<div class="unit"><div class="uhead"><b>${Z.zn(k)}</b><span class="cnt">× ${S.army[k] || 0}</span></div>
         <p class="muted">${t(`zt.${k}.desc`)}</p>${statLine(Z.zStats(k, m))}</div>`).join('')}</section>`;
   }
+  const totalWeight = () => Z.ZORDER.reduce((a, k) => a + Z.ZTYPES[k].weight, 0);
   function gachaTab() {
     return `<section class="card"><h3>${t('gacha.title')}</h3><p class="muted">${t('gacha.note', { c: Z.GACHA_COST })}</p>
         <button class="primary big" data-gacha ${S.flesh < Z.GACHA_COST ? 'disabled' : ''}>${t('gacha.btn', { c: Z.GACHA_COST })}</button>
-        <div class="odds">${Z.ZORDER.map(k => `<span>${Z.zn(k)} ${Z.ZTYPES[k].weight}%</span>`).join('')}</div></section>
+        <div class="odds">${Z.ZORDER.map(k => `<span>${Z.zn(k)} ${+(Z.ZTYPES[k].weight / totalWeight() * 100).toFixed(1)}%</span>`).join('')}</div></section>
       <section class="card"><h3>${t('buy.title')}</h3><p class="muted">${t('buy.note')}</p>
         ${Z.ZORDER.map(k => `<div class="buy"><b>${Z.zn(k)}</b><span class="muted">${t('buy.have', { n: S.army[k] || 0 })}</span><button data-buy="${k}" ${S.flesh < Z.ZTYPES[k].cost ? 'disabled' : ''}>${t('common.flesh', { n: Z.ZTYPES[k].cost })}</button></div>`).join('')}</section>`;
   }
@@ -83,7 +85,7 @@
   function kingTab() {
     const m = mods(), lv = S.kingLv, maxed = lv >= Z.KING_MAX, need = Z.kingXpNeed(lv), F = Z.KING_FEED;
     const L = lv - 1, bonus = t('king.bonus', { hp: Math.round(Z.KING_LV.hp * L * 100), dmg: Math.round(Z.KING_LV.dmg * L * 100), sp: +(Z.KING_LV.speed * L * 100).toFixed(1) });
-    return `<section class="card"><h3>${t('king.lvTitle')}</h3>
+    return `<section class="card"><h3>${t('king.lvTitle')}${S.name ? `・<span class="kname">${esc(S.name)}</span>` : ''}</h3>
         <div class="klv"><b class="big">Lv ${lv}</b><span class="muted">/ ${Z.KING_MAX}</span>
           <div class="xp"><i style="width:${maxed ? 100 : Math.round(S.kingXp / need * 100)}%"></i></div>
           <span class="small">${maxed ? t('king.maxLv') : `${S.kingXp} / ${need} XP`}</span></div>
@@ -115,11 +117,14 @@
   function defaultPlan(i) {
     const a = S.army, waves = [], P = presets(i);
     const add = (type, count, pos) => { if (count > 0) waves.push({ type, count, gx: P[pos][0], gz: P[pos][1] }); };
+    add('pm', a.pm || 0, 'front');
     add('tank', a.tank || 0, 'front');
     add('walker', Math.ceil((a.walker || 0) * 0.6), 'front');
     add('bomber', a.bomber || 0, 'front');
+    add('engineer', a.engineer || 0, 'front');
     add('spitter', a.spitter || 0, 'frontL');
     add('runner', a.runner || 0, 'back');
+    add('uiux', a.uiux || 0, 'back');
     add('walker', (a.walker || 0) - Math.ceil((a.walker || 0) * 0.6), 'left');
     return { waves, king: { on: true, gx: P.front[0], gz: P.front[1] } };
   }
@@ -146,7 +151,7 @@
       return `<div class="wave" style="border-left-color:${R.waveColor(i)}">
         <div class="wrow"><b style="color:${R.waveColor(i)}">${t('dep.wave', { n: i + 1 })}</b>
           <select data-wtype="${i}">${Z.ZORDER.map(k => `<option value="${k}" ${k === v.type ? 'selected' : ''}>${t('dep.have', { name: Z.zn(k), n: S.army[k] || 0 })}</option>`).join('')}</select>
-          <button class="sm" data-wdel="${i}">${t('common.delete')}</button></div>
+          <button class="sm" data-wsplit="${i}" ${v.count < 2 ? 'disabled' : ''}>${t('dep.split')}</button><button class="sm" data-wdel="${i}">${t('common.delete')}</button></div>
         <div class="wrow"><span>${t('dep.count')}</span><button class="sm" data-wcnt="${i}" data-d="-1">－</button><b class="num">${v.count}</b><button class="sm" data-wcnt="${i}" data-d="1" ${v.count >= avail ? 'disabled' : ''}>＋</button><span class="muted">／${avail}</span></div>
         <button class="place ${UI.placing === i ? 'on' : ''}" data-wplace="${i}">${UI.placing === i ? t('dep.placing') : v.gx == null ? t('dep.placeFirst') : t('dep.dragFlag', { n: i + 1 })}</button></div>`;
     }).join('');
@@ -164,8 +169,8 @@
         <div class="brow"><button data-wadd>${t('dep.add')}</button><button data-wauto>${t('dep.auto')}</button></div>
         <p class="muted small">${t('dep.used', { s: totalUsed })}</p></section>
       <section class="card"><h3>${t('dep.king', { name: Z.kn(S.king), lv: S.kingLv })}</h3>
-        <div class="wrow"><label><input type="checkbox" data-kon ${k.on ? 'checked' : ''}> ${t('dep.kingOn')}</label></div>
-        <button class="place ${UI.placing === 'king' ? 'on' : ''}" data-kplace ${k.on ? '' : 'disabled'}>${UI.placing === 'king' ? t('dep.placing') : k.gx == null ? t('dep.kingPlace') : t('dep.kingDrag')}</button>
+        <p class="muted">${t('dep.kingAlways')}</p>
+        <button class="place ${UI.placing === 'king' ? 'on' : ''}" data-kplace>${UI.placing === 'king' ? t('dep.placing') : k.gx == null ? t('dep.kingPlace') : t('dep.kingDrag')}</button>
         <p class="muted">${t('dep.kingNote')}</p></section>
       <section class="card"><button class="primary big" data-go>${t('dep.go')}</button><button class="big2" data-screen="lair">${t('dep.back')}</button></section>`;
   }
@@ -192,8 +197,8 @@
     set('bwaves', B.waves.map(v => `<span class="wv" style="border-color:${R.waveColor(v.n - 1)}">${v.n}. ${Z.zn(v.type)}×${v.count}</span>`).join('') || `<span class="muted">${t('bt.noWave')}</span>`);
     set('bguntitle', t('bt.humans', { n: B.humans.filter(h => h.kind === 'civ' && !h.turning).length }));
     set('bguns', B.humans.filter(h => h.kind === 'gunner').map(h => {
-      const W = Z.WEAPONS[h.weapon], st = h.turning ? `<span class="conv">${t('st.turn')}</span>` : h.jam > 0 ? `<span class="bad">${t('st.jam')}</span>` : h.reload > 0 ? `<span class="warn">${t('st.reload')}</span>` : `${h.mag}/${W.mag}`;
-      return `<div class="hrow"><b>${t('gun.name', h.nameP)}</b><span>${st}</span><div class="mini"><i style="width:${Math.max(0, h.resist / h.maxResist * 100)}%"></i></div></div>`;
+      const W = Z.WEAPONS[h.weapon], st = h.turning ? `<span class="conv">${t('st.turn')}</span>` : h.fearT > 0 && !(h.jam > 0) && !(h.reload > 0) ? `<span class="fear">${t('st.fear')}</span>` : h.jam > 0 ? `<span class="bad">${t('st.jam')}</span>` : h.reload > 0 ? `<span class="warn">${t('st.reload')}</span>` : `${h.mag}/${W.mag}`;
+      return `<div class="hrow ${h.boss ? 'boss' : ''}"><b>${t(h.nameKey, h.nameP)}</b><span>${st}</span><div class="mini"><i style="width:${Math.max(0, h.resist / h.maxResist * 100)}%"></i></div></div>`;
     }).join('') || `<p class="muted">${t('bt.allGunTurned')}</p>`);
     set('blog', B.log.slice(0, 18).map(l => `<li class="${l.kind}"><span>${Math.floor(l.t)}s</span>${t(l.k, l.p)}</li>`).join(''));
   }
@@ -235,8 +240,116 @@
         <span>${t('res.surv')}</span><b>${surv}</b><span>${t('res.newWalker')}</span><b>${t('res.newWalkerN', { n: r.convAlive })}</b>${hatch ? `<span>${Z.ln('hatchery')}</span><b>${t('res.hatch', { n: hatch })}</b>` : ''}
         ${r.kingWent ? `<span>${t('res.kingXp')}</span><b class="good">+${r.kingXp} XP${up ? `　${t('res.kingUp', { lv: S.kingLv })}` : ''}</b>` : ''}</div>
       ${r.win && UI.level + 1 < Z.LEVELS.length ? `<p class="good">${t('res.unlock', { lv: Z.lvn(UI.level + 1) })}</p>` : ''}
+      ${r.ending ? `<button class="primary big" data-ending>📖 ${t('res.ending')}</button>` : ''}
       <div class="brow"><button class="primary" data-screen="lair">${t('res.toLair')}</button><button data-deploy="${UI.level}">${t('res.again')}</button></div>`;
     $('#modal').hidden = false;
+  }
+
+  // ---------------- 名字與劇情（重生復仇）----------------
+  // 名字規則同天空裂洞物語：中日韓全形字算 2、其他算 1，上限 20（＝10 個中文字或 20 個英文字）
+  const NAME_MAX = 20;
+  const WIDE = [[0x1100, 0x115f], [0x2e80, 0xa4cf], [0xac00, 0xd7a3], [0xf900, 0xfaff], [0xfe30, 0xfe4f], [0xff00, 0xff60], [0xffe0, 0xffe6], [0x20000, 0x3fffd]];
+  const BAD = [[0x0, 0x1f], [0x7f, 0x9f], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x206f], [0xfeff, 0xfeff], [0x3c, 0x3c], [0x3e, 0x3e]];
+  const inRanges = (cp, r) => r.some(([a, b]) => cp >= a && cp <= b);
+  const nameWidth = n => Array.from(n).reduce((w, ch) => w + (inRanges(ch.codePointAt(0), WIDE) ? 2 : 1), 0);
+  const cleanName = raw => Array.from(String(raw || '').normalize('NFC')).filter(ch => !inRanges(ch.codePointAt(0), BAD)).join('').trim().replace(/\s+/g, ' ');
+  const STORY = ['story.1', 'story.2', 'story.3', 'story.4', 'story.5', 'story.6', 'story.7', 'story.8'];
+  const ENDING = ['ending.1', 'ending.2', 'ending.3'];
+  function modal(html, lock) { $('#modalBody').innerHTML = html; $('#modal').hidden = false; UI.modalLock = !!lock; }
+  function closeModal() { $('#modal').hidden = true; UI.modalLock = false; }
+  function askName(done) {
+    UI.nameDone = done;
+    modal(`<div class="story"><h2>${t('name.title')}</h2><p class="muted">${t('name.help', { max: NAME_MAX / 2, en: NAME_MAX })}</p>
+      <input id="nameInput" class="text-input" autocomplete="off" placeholder="${esc(t('name.placeholder'))}">
+      <div class="nrow"><small id="nameErr" class="bad"></small><small id="nameCount" class="muted">0/${NAME_MAX}</small></div>
+      <div class="brow"><button class="primary big" data-namego>${t('name.ok')}</button></div></div>`, true);
+    setTimeout(() => { const el = $('#nameInput'); if (el) el.focus(); }, 60);
+  }
+  function submitName() {
+    const n = cleanName(($('#nameInput') || {}).value), err = $('#nameErr');
+    if (!n) { err.textContent = t('name.empty'); return; }
+    if (nameWidth(n) > NAME_MAX) { err.textContent = t('name.tooLong'); return; }
+    S.name = n; save();
+    const done = UI.nameDone; UI.nameDone = null; if (done) done();
+  }
+  // 劇情：一頁一段，可以跳過
+  function story(keys, done, title) {
+    UI.story = { keys, i: 0, done, title };
+    storyPage();
+  }
+  function storyPage() {
+    const st = UI.story, last = st.i >= st.keys.length - 1;
+    modal(`<div class="story"><div class="pg">${st.i + 1} / ${st.keys.length}</div>
+      <p class="line">${t(st.keys[st.i], { name: esc(S.name || '') })}</p>
+      ${last && st.title ? `<p class="punch">${t(st.title, { name: esc(S.name || '') })}</p>` : ''}
+      <div class="brow">${last ? '' : `<button data-storyskip>${t('story.skip')}</button>`}<button class="primary" data-storynext>${last ? t(st.done ? 'story.start' : 'common.close') : t('story.next')}</button></div></div>`, true);
+  }
+  function storyEnd() { const st = UI.story; UI.story = null; closeModal(); if (st && st.done) st.done(); }
+
+  // ---------------- 存檔匯出／匯入（同天空裂洞物語：換裝置時帶過去）----------------
+  const SAVE_PREFIX = 'ZOMBIEKING-SAVE1:', SAVE_PREFIX_Z = 'ZOMBIEKING-SAVE1Z:';
+  const toB64 = u8 => { let b = ''; for (let i = 0; i < u8.length; i += 0x8000) b += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(b).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const fromB64 = b => { b = b.replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; const r = atob(b), u = new Uint8Array(r.length); for (let i = 0; i < r.length; i++) u[i] = r.charCodeAt(i); return u; };
+  const pipe = async (u8, stream) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(stream)).arrayBuffer());
+  async function exportSave() {
+    save();
+    const u8 = new TextEncoder().encode(JSON.stringify(S));
+    if (window.CompressionStream) { try { return SAVE_PREFIX_Z + toB64(await pipe(u8, new CompressionStream('gzip'))); } catch (e) { /* 不支援就不壓縮 */ } }
+    return SAVE_PREFIX + toB64(u8);
+  }
+  async function parseSave(code) {
+    try {
+      code = String(code || '').replace(/\s+/g, '');
+      let u8;
+      if (code.startsWith(SAVE_PREFIX_Z)) u8 = await pipe(fromB64(code.slice(SAVE_PREFIX_Z.length)), new DecompressionStream('gzip'));
+      else if (code.startsWith(SAVE_PREFIX)) u8 = fromB64(code.slice(SAVE_PREFIX.length));
+      else return null;
+      const v = JSON.parse(new TextDecoder().decode(u8));
+      return v && v.v === 1 && v.army ? v : null;
+    } catch (e) { return null; }
+  }
+  UI.exportSave = exportSave; UI.parseSave = parseSave; // 測試用
+  async function saveDownload() {
+    const code = await exportSave(), d = new Date(), pad = n => String(n).padStart(2, '0');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([code], { type: 'text/plain' }));
+    a.download = `zombieking_save_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}.txt`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    toast(t('save.downloaded'), 'good');
+  }
+  async function saveCopy() {
+    const code = await exportSave();
+    try { await navigator.clipboard.writeText(code); toast(t('save.copied'), 'good'); }
+    catch (e) {
+      modal(`<h2>📋 ${t('save.copy')}</h2><p class="muted small">${t('save.copyManual')}</p>
+        <textarea class="text-input code" readonly onclick="this.select()">${code}</textarea>
+        <div class="brow"><button data-set>◀ ${t('set.title')}</button><button class="primary" data-close>${t('common.close')}</button></div>`);
+    }
+  }
+  function saveImportModal() {
+    UI.pendingSave = null;
+    modal(`<h2>📥 ${t('save.import')}</h2><p class="muted small">${t('save.importHelp')}</p>
+      <label class="filebtn">📂 ${t('save.pick')}<input type="file" data-savefile accept=".txt,text/plain" hidden></label>
+      <textarea id="saveCode" class="text-input code" placeholder="${esc(t('save.pastePh'))}" spellcheck="false" autocomplete="off"></textarea>
+      <div class="brow"><button data-set>◀ ${t('set.title')}</button><button class="primary" data-savepaste>${t('save.read')}</button></div>`);
+  }
+  async function saveCheck(code) {
+    const v = await parseSave(code);
+    if (!v) { toast(t('save.bad'), 'bad'); return; }
+    UI.pendingSave = v;
+    const n = Object.values(v.army || {}).reduce((a, b) => a + b, 0);
+    modal(`<h2>${t('save.confirmTitle')}</h2>
+      <div class="sum"><span>${t('save.name')}</span><b>${esc(v.name || '—')}</b><span>${t('top.flesh')}</span><b>${v.flesh || 0}</b>
+        <span>${t('tab.army')}</span><b>${n}</b><span>${t('tab.levels')}</span><b>${t('save.unlocked', { n: v.unlocked || 1 })}</b><span>${t('tab.king')}</span><b>Lv ${v.kingLv || 1}</b></div>
+      <p class="bad small">${t('save.confirmBody')}</p>
+      <div class="brow"><button data-saveimp>${t('common.cancel')}</button><button class="danger" data-saveok>${t('save.confirm')}</button></div>`);
+  }
+  function applyImport() {
+    if (!UI.pendingSave) return;
+    noSave = true;
+    try { localStorage.setItem(SAVE_KEY, JSON.stringify(UI.pendingSave)); } catch (e) { noSave = false; toast(t('save.bad'), 'bad'); return; }
+    location.reload();
   }
 
   // ---------------- 系統設定 ----------------
@@ -252,11 +365,16 @@
       <div class="sgroup"><div class="slabel">☕ ${t('set.support')}</div>
         <p class="muted small">${t('set.supportNote')}</p>
         <a class="donate" href="${Z.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('set.donate')}</a></div>
+      <div class="sgroup"><div class="slabel">💾 ${t('save.title')}</div>
+        <p class="muted small">${t('save.note')}</p>
+        <div class="brow"><button class="primary" data-savedl>⬇ ${t('save.download')}</button><button data-savecopy>📋 ${t('save.copy')}</button><button data-saveimp>📥 ${t('save.import')}</button></div></div>
+      <div class="sgroup"><div class="slabel">📖 ${t('set.story')}</div>
+        <div class="brow"><button data-replay>${t('set.replay')}</button></div></div>
       <div class="sgroup"><div class="slabel">🔮 ${t('set.secret')}</div>
         <div class="wrow"><input id="secretCode" type="password" autocomplete="off" placeholder="${esc(t('set.secretPh'))}"><button class="primary" data-secret>${t('set.secretOk')}</button></div></div>
       <div class="sgroup"><div class="slabel">📄 ${t('set.credits')}</div><p class="muted small">${t('set.creditsBody')}</p></div>
       <div class="brow"><button class="primary" data-close>${t('common.close')}</button></div>`;
-    $('#modal').hidden = false;
+    $('#modal').hidden = false; UI.modalLock = false;
   }
   // 換語言：畫面上的 3D 文字也要重做
   function applyLang() {
@@ -301,11 +419,22 @@
   function onClick(e) {
     const sb = e.target.closest('[data-selb]');
     if (sb && !e.target.closest('button')) { selectBuilding(sb.dataset.selb, false); return; }
-    if (e.target.id === 'modal') { if (!B || !B.result || UI.screen !== 'battle') $('#modal').hidden = true; return; }
+    if (e.target.id === 'modal') { if (!UI.modalLock && (!B || !B.result || UI.screen !== 'battle')) closeModal(); return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
     if (b.id === 'btnSet') { settingsModal(); return; }
-    if ('close' in d) { $('#modal').hidden = true; return; }
+    if ('close' in d) { closeModal(); return; }
+    if ('namego' in d) { submitName(); return; }
+    if ('storynext' in d) { if (UI.story.i >= UI.story.keys.length - 1) storyEnd(); else { UI.story.i++; storyPage(); } return; }
+    if ('storyskip' in d) { UI.story.i = UI.story.keys.length - 1; storyPage(); return; }
+    if ('replay' in d) { story(STORY, null, 'story.title'); return; }
+    if ('ending' in d) { story(ENDING, null, 'ending.title'); return; }
+    if ('set' in d) { settingsModal(); return; }
+    if ('savedl' in d) { saveDownload(); return; }
+    if ('savecopy' in d) { saveCopy(); return; }
+    if ('saveimp' in d) { saveImportModal(); return; }
+    if ('savepaste' in d) { saveCheck(($('#saveCode') || {}).value); return; }
+    if ('saveok' in d) { applyImport(); return; }
     if (d.lang) { Z.setLang(d.lang); applyLang(); return; }
     if ('secret' in d) {
       const inp = $('#secretCode'), code = inp ? inp.value.trim() : '', f = Z.SECRET[code];
@@ -320,7 +449,7 @@
       S.flesh -= Z.GACHA_COST;
       const n = 1 + Math.floor(Math.random() * 3), got = [];
       for (let i = 0; i < n; i++) {
-        let r = Math.random() * 100, k = 'walker';
+        let r = Math.random() * totalWeight(), k = 'walker';
         for (const x of Z.ZORDER) { r -= Z.ZTYPES[x].weight; if (r < 0) { k = x; break; } }
         S.army[k] = (S.army[k] || 0) + 1; got.push(Z.zn(k));
       }
@@ -342,6 +471,11 @@
     if (d.deploy != null) { $('#modal').hidden = true; goDeploy(+d.deploy); return; }
     // 部署
     const p = UI.screen === 'deploy' ? plan() : null;
+    if (d.wsplit != null) { // 分隊：數量對半，新的一組插在後面、同一個位置（拖旗子分開）
+      const i = +d.wsplit, v = p.waves[i], half = Math.floor(v.count / 2);
+      if (half >= 1) { v.count -= half; p.waves.splice(i + 1, 0, { type: v.type, count: half, gx: v.gx, gz: v.gz }); save(); renderPanel(); toast(t('toast.split', { a: v.count, b: half })); }
+      return;
+    }
     if (d.wdel != null) { p.waves.splice(+d.wdel, 1); UI.placing = null; save(); renderPanel(); return; }
     if (d.wcnt != null) { const v = p.waves[+d.wcnt], avail = (S.army[v.type] || 0) - usedOf(p, v.type, +d.wcnt); v.count = Math.max(0, Math.min(avail, v.count + +d.d)); save(); renderPanel(); return; }
     if (d.wplace != null) { UI.placing = UI.placing === +d.wplace ? null : +d.wplace; renderPanel(); return; }
@@ -359,9 +493,10 @@
     if (d.bspeed) { UI.speed = +d.bspeed; UI.paused = false; updBattle(); return; }
     if ('bpause' in d) { UI.paused = !UI.paused; updBattle(); return; }
     if ('retreat' in d) { if (b.classList.contains('arm')) Bt.surrender(B); else { b.classList.add('arm'); b.textContent = t('bt.retreatSure'); } return; }
-    if ('reset' in d) { if (b.classList.contains('arm')) { S = newSave(); save(); goLair(); toast(t('toast.reset')); } else { b.classList.add('arm'); b.textContent = t('levels.resetSure'); } return; }
+    if ('reset' in d) { if (b.classList.contains('arm')) { S = newSave(); save(); goLair(); toast(t('toast.reset')); askName(() => story(STORY, null, 'story.title')); } else { b.classList.add('arm'); b.textContent = t('levels.resetSure'); } return; }
   }
   function onInput(e) {
+    if (e.target.id === 'nameInput') { const w = nameWidth(cleanName(e.target.value)), c = $('#nameCount'); if (c) { c.textContent = `${w}/${NAME_MAX}`; c.classList.toggle('bad', w > NAME_MAX); } return; }
     if (e.target.id !== 'bgmVol') return;
     Z.settings.bgmVol = +e.target.value; Z.saveSettings();
     const n = $('#bgmVolN'); if (n) n.textContent = e.target.value;
@@ -369,11 +504,11 @@
   }
   function onChange(e) {
     const el = e.target, d = el.dataset;
+    if ('savefile' in d) { const f = el.files && el.files[0]; if (f) f.text().then(saveCheck); return; }
     if ('bgmon' in d) { Z.settings.bgmOn = el.checked; Z.saveSettings(); const v = $('#bgmVol'); if (v) v.disabled = !el.checked; if (Z.BGM) Z.BGM.update(); return; }
     if (UI.screen !== 'deploy') return;
     const p = plan();
     if (d.wtype != null) { const v = p.waves[+d.wtype]; v.type = el.value; v.count = Math.min(v.count, Math.max(0, (S.army[v.type] || 0) - usedOf(p, v.type, +d.wtype))); }
-    if ('kon' in d) p.king.on = el.checked;
     save(); renderPanel();
   }
   function selectBuilding(k, scroll) {
@@ -446,6 +581,7 @@
     window.addEventListener('beforeunload', save);
     if (Z.BGM) Z.BGM.init();
     goLair();
+    if (!S.name) askName(() => story(STORY, () => toast(t('toast.welcome', { name: S.name }), 'good'), 'story.title'));
     requestAnimationFrame(frame);
   }
   init();

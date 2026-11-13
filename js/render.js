@@ -59,7 +59,7 @@
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true })); s.scale.set(1.6, 0.4, 1); s.renderOrder = 11; s.visible = false; return s;
   }
   function getStatusTex(k) {
-    if (!statusTex[k]) statusTex[k] = textTexture(Z.t('st.' + k), { color: k === 'jam' || k === 'bit' ? '#ff5050' : k === 'turn' ? '#7dff7d' : '#ffd34d', stroke: '#000', w: 256, h: 64, size: 44 });
+    if (!statusTex[k]) statusTex[k] = textTexture(Z.t('st.' + k), { color: k === 'jam' || k === 'bit' ? '#ff5050' : k === 'turn' ? '#7dff7d' : k === 'fear' ? '#c9a0ff' : k === 'taunt' ? '#ff9a3a' : '#ffd34d', stroke: '#000', w: 256, h: 64, size: 44 });
     return statusTex[k];
   }
 
@@ -194,6 +194,7 @@
     { wall: 0xdcdde3, s1: 0x8a4fd8, s2: 0x2ec4b6, f1: 0xeeeef2, f2: 0xe2e2e8 }, // 購物中心
     { wall: 0xc9d1dc, s1: 0x1f3a6b, s2: 0xffffff, f1: 0xd5dae2, f2: 0xc8ced8 }, // 警察局
     { wall: 0x8f9470, s1: 0x5a5f42, s2: 0x6f744f, f1: 0xa4a582, f2: 0x989a76 }, // 軍事基地
+    { wall: 0xe8e2d2, s1: 0x8a1c2b, s2: 0xd8b04a, f1: 0xb8a888, f2: 0xa89878 }, // 國防部
   ];
   let sun = null;
   R.buildLevel = function (w, opt) {
@@ -288,7 +289,8 @@
         [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => { if (at1(x + dx, z + dz) !== K.VOID) return; bt.add(0x666a70, p.x + dx * 0.45, FH + 1.0, p.z + dz * 0.45, dz ? 1 : 0.08, 0.08, dx ? 1 : 0.08, { noShadow: true }); bt.add(0x666a70, p.x + dx * 0.45, FH + 0.5, p.z + dz * 0.45, 0.06, 1, 0.06, { noShadow: true }); });
     }
     // 樓梯：從一樓那格往二樓那格的方向爬
-    w.links.forEach(([a, b]) => {
+    w.links.forEach(([a, b, , climb]) => {
+      if (climb) return; // 瞭望台攀爬點不畫樓梯
       const A = Z.unIdx(a), Bq = Z.unIdx(b), pa = cw(0, A.x, A.z);
       let dx = Bq.x - A.x, dz = Bq.z - A.z; const d = Math.hypot(dx, dz); if (d) { dx /= d; dz /= d; } else { dx = 0; dz = -1; }
       for (let s = 0; s < 6; s++) bt.add(0x9a7a5a, pa.x - dx * 0.4 + dx * s * 0.16, 0.25 + s * 0.5, pa.z - dz * 0.4 + dz * s * 0.16, Math.abs(dz) > 0.5 ? 0.9 : 0.16, 0.5, Math.abs(dz) > 0.5 ? 0.16 : 0.9);
@@ -376,17 +378,32 @@
         [-0.3, 0.3].forEach(x => o.g.add(box(0.22, 0.12, 0.34, 0x6a6e76, x, 1.15, 0)));
         o.P.head.material = mat(0x9a8a7a);
       }
-      if (z.king === 'herald') { const ring = new THREE.Mesh(new THREE.RingGeometry(5.6, 6, 48), new THREE.MeshBasicMaterial({ color: 0xb070ff, transparent: true, opacity: 0.25, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.scale.setScalar(1 / 1.35); o.g.add(ring); }
+      if (z.king === 'herald') { const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.25, 32), new THREE.MeshBasicMaterial({ color: 0xb070ff, transparent: true, opacity: 0.45, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; o.g.add(ring); } // 號令全場：腳下小光圈當識別
+      if (z.king === 'brute') { // 肉魁儡：挑釁時腳下紅色脈動圈
+        o.taunt = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.4, 32), new THREE.MeshBasicMaterial({ color: 0xff3030, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false }));
+        o.taunt.rotation.x = -Math.PI / 2; o.taunt.position.y = 0.06; o.taunt.visible = false; o.g.add(o.taunt);
+      }
     } else {
       const T = Z.ZTYPES[z.type];
       o = body(T.color, z.converted ? 0x2f6a9a : T.cloth, 0x3a3a44, { eye: 0xff3030, eyeGlow: true, head: z.type === 'spitter' ? 1.35 : 1 });
       o.g.scale.setScalar(T.scale);
       if (z.type === 'runner') o.P.torso.rotation.x = 0.35;
-      if (z.type === 'bomber') {
+      if (z.type === 'bomber' || z.type === 'engineer') {
         const keg = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 10), mat(0xc0392b)); keg.position.set(0, 0.95, -0.27); keg.castShadow = true; o.g.add(keg);
         o.light = new THREE.Mesh(boxGeo, new THREE.MeshBasicMaterial({ color: 0xff2020 })); o.light.scale.setScalar(0.08); o.light.position.set(0, 1.25, -0.27); o.g.add(o.light);
       }
       if (z.type === 'spitter') { [[-0.2, 1.0], [0.2, 0.9]].forEach(([x, y]) => o.g.add(box(0.16, 0.16, 0.16, 0xc8e64a, x, y, 0.14))); }
+      if (z.type === 'uiux') { // 貝雷帽＋調色盤
+        o.P.torso.rotation.x = 0.3;
+        o.g.add(box(0.42, 0.08, 0.4, 0xd8392b, 0.03, 1.55, 0)); o.g.add(box(0.12, 0.08, 0.12, 0xd8392b, 0.05, 1.6, 0));
+        const pal = box(0.3, 0.03, 0.22, 0xf2e2c4, 0, -0.5, 0.12); o.P.armL.add(pal);
+        [[0xe85d75, -0.08], [0x5aa9e6, 0], [0xf2c94c, 0.08]].forEach(([c, x]) => o.P.armL.add(box(0.06, 0.04, 0.06, c, x, -0.48, 0.14, { noShadow: true })));
+      }
+      if (z.type === 'pm') { // 白襯衫＋領帶＋板夾
+        o.g.add(box(0.08, 0.36, 0.02, 0xc0392b, 0, 0.9, 0.16)); o.P.armR.add(box(0.26, 0.34, 0.03, 0x8a6a4a, 0, -0.5, 0.1));
+        o.tauntMark = label('!', '#ffd34d', 0.5); o.tauntMark.position.set(0, 2.3, 0); o.g.add(o.tauntMark);
+      }
+      if (z.type === 'engineer') { o.g.add(box(0.44, 0.14, 0.42, 0xf2c018, 0, 1.56, 0)); o.g.add(box(0.5, 0.04, 0.48, 0xf2c018, 0, 1.49, 0.03)); } // 工地安全帽
     }
     o.P.armL.rotation.x = o.P.armR.rotation.x = -1.35; // 殭屍伸手
     return o;
@@ -394,11 +411,27 @@
   const CIV_SHIRTS = [0xe85d75, 0x5aa9e6, 0xf2c94c, 0x9b7ede, 0x3ec1b8, 0xef7f4c];
   function makeHumanMesh(h) {
     let o;
-    if (h.kind === 'gunner') {
+    if (h.boss) { // 國防部長：黑西裝紅領帶、勳章、比較大隻
+      o = body(0xf1c9a0, 0x1a1c22, 0x1a1c22);
+      o.g.add(box(0.08, 0.36, 0.02, 0xc0392b, 0, 0.9, 0.16));
+      [-0.12, -0.04].forEach(x => o.g.add(box(0.06, 0.06, 0.02, 0xffd34d, x - 0.04, 1.02, 0.16)));
+      o.g.add(box(0.4, 0.1, 0.38, 0x2a2a2a, 0, 1.55, 0)); // 頭髮
+      o.g.scale.setScalar(1.3);
+      o.gun = box(0.08, 0.12, 0.65, 0x3a2a1a, 0, -0.5, 0.27); o.P.armR.add(o.gun); o.gun.add(box(1, 1.6, 0.25, 0x222222, 0, -0.9, 0.1));
+      o.P.armL.rotation.x = o.P.armR.rotation.x = -1.45;
+      o.crown = label(Z.t('boss.minister'), '#ff5050', 0.8); o.crown.position.set(0, 2.5, 0); o.g.add(o.crown);
+    } else if (h.elite) { // 禁衛軍：暗色重甲、頭盔、大把散彈槍
+      o = body(0xf1c9a0, 0x3a3f2a, 0x2a2e20);
+      o.g.add(box(0.56, 0.4, 0.36, 0x6a5a2a, 0, 0.95, 0)); o.g.add(box(0.42, 0.2, 0.4, 0x3a3f2a, 0, 1.52, 0));
+      [-0.32, 0.32].forEach(x => o.g.add(box(0.2, 0.14, 0.34, 0x6a5a2a, x, 1.15, 0)));
+      o.g.scale.setScalar(1.15);
+      o.gun = box(0.1, 0.12, 0.8, 0x4a3a2a, 0, -0.5, 0.35); o.P.armR.add(o.gun);
+      o.P.armL.rotation.x = o.P.armR.rotation.x = -1.45;
+    } else if (h.kind === 'gunner') {
       o = body(0xf1c9a0, h.weapon === 'sniper' || h.weapon === 'rifle' || h.weapon === 'smg' ? 0x2b3a55 : 0x3d5a40, 0x2a2a30);
       o.g.add(box(0.5, 0.3, 0.32, 0x4a4a3a, 0, 0.95, 0)); // 背心
-      const len = { pistol: 0.25, shotgun: 0.6, rifle: 0.7, smg: 0.45, sniper: 0.9 }[h.weapon];
-      o.gun = box(0.08, 0.1, len, 0x222222, 0, -0.5, len / 2 - 0.05);
+      const len = { pistol: 0.25, shotgun: 0.6, rifle: 0.7, smg: 0.45, sniper: 0.9, lmg: 0.75, hmg: 0.85, rocket: 0.95 }[h.weapon] || 0.6;
+      o.gun = h.weapon === 'rocket' ? box(0.18, 0.18, len, 0x4a5a3a, 0.08, -0.45, len / 2 - 0.3) : box(0.08, 0.1, len, 0x222222, 0, -0.5, len / 2 - 0.05);
       o.P.armR.add(o.gun);
       o.P.armL.rotation.x = o.P.armR.rotation.x = -1.45;
     } else {
@@ -421,6 +454,7 @@
       }
       const g = m.o.g;
       let y = a.l * Z.FLOOR_H;
+      if (isZ && a.state === 'climb' && a.climbDur) y += (a.climbUp ? 1 : -1) * Z.FLOOR_H * Math.min(1, a.climbT / a.climbDur); // 慢慢爬上高台
       if (isZ && a.l === 0) { // 翻過破窗的窗台
         for (const w of winCells) { const d = Math.hypot(a.x - w.x, a.z - w.z); if (d < 0.85 && B.w.barriers[w.b].hp <= 0) y += 1.0 * (1 - d / 0.85); }
       }
@@ -435,6 +469,8 @@
         P.armL.rotation.x = -1.35 + atk + sw * 0.2; P.armR.rotation.x = -1.35 - atk - sw * 0.2;
         P.head.rotation.z = Math.sin(t * 2.3) * 0.15;
         if (m.o.light) m.o.light.visible = Math.sin(t * 10) > 0;
+        if (m.o.taunt) { m.o.taunt.visible = !!a.taunting; if (a.taunting) { const s = 1 + (t * 1.5 % 1) * 2.5; m.o.taunt.scale.setScalar(s); m.o.taunt.material.opacity = 0.7 * (1 - (s - 1) / 2.5); } }
+        if (a.state === 'climb') { P.armL.rotation.x = -2.8 + Math.sin(t * 8) * 0.4; P.armR.rotation.x = -2.8 - Math.sin(t * 8) * 0.4; }
       } else if (a.kind === 'civ') {
         P.armL.rotation.x = a.panic ? -2.6 + Math.sin(t * 12) * 0.3 : -sw * 0.5; P.armR.rotation.x = a.panic ? -2.6 - Math.sin(t * 12) * 0.3 : sw * 0.5;
       } else {
@@ -445,7 +481,7 @@
       m.bar.set(isZ ? a.hp / a.maxHp : a.resist / a.maxResist, top);
       if (!isZ) {
         m.bar.fg.material.color.setHex(a.resist / a.maxResist > 0.5 ? 0xffffff : 0xff8080);
-        const k = a.turning ? 'turn' : a.bitT > 0 ? 'bit' : a.status;
+        const k = a.turning ? 'turn' : a.bitT > 0 ? 'bit' : a.status ? a.status : a.fearT > 0 ? 'fear' : a.taunted ? 'taunt' : '';
         m.st.visible = !!k;
         if (k) { m.st.material.map = getStatusTex(k); m.st.material.needsUpdate = true; m.st.position.set(a.x, top + 0.35, a.z); }
         if (a.turning) { const s = 1 - a.turning / Z.TURN_TIME; g.rotation.z = Math.sin(s * 30) * 0.15; }
@@ -483,12 +519,13 @@
     if (e.kind === 'shot') {
       const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(e.x0, e.y0, e.z0), new THREE.Vector3(e.x1, e.y1, e.z1)]);
       const line = new THREE.Line(g, tracerMat.clone());
-      addFx(line, 0.08, (o, k) => { o.material.opacity = 1 - k; });
+      if (e.rocket) line.material.color.setHex(0xff7a2a);
+      addFx(line, e.rocket ? 0.3 : 0.08, (o, k) => { o.material.opacity = 1 - k; });
       const fl = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffd34d }));
       fl.position.set(e.x0, e.y0, e.z0); addFx(fl, 0.05);
       if (e.hit) { const sp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 5, 5), new THREE.MeshBasicMaterial({ color: 0x5a8a3a })); sp.position.set(e.x1, e.y1, e.z1); addFx(sp, 0.25, (o, k) => { o.scale.setScalar(1 + k * 2); }); }
     } else if (e.kind === 'boom') {
-      const s = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0xff8a2a, transparent: true }));
+      const s = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: e.rocket ? 0xffc04a : 0xff8a2a, transparent: true }));
       s.position.set(e.x, e.y + 0.8, e.z); addFx(s, 0.5, (o, k) => { o.scale.setScalar(0.4 + k * e.r); o.material.opacity = 1 - k; });
       for (let i = 0; i < 14; i++) debris(e.x, e.y + 0.8, e.z, i % 2 ? 0x3a3a3a : 0xff6a2a);
       R.shake = 0.35;

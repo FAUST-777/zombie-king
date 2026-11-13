@@ -30,11 +30,12 @@
     return {
       id: uid++, type, l, x, z, hp: s.hp, maxHp: s.hp, speed: s.speed * Z.rnd(0.92, 1.08), bite: s.bite, barrier: s.barrier,
       range: s.range, spit: s.spit, spitCd: T.spitCd || 0, blast: s.blast, blastR: s.blastR, cd: Z.rnd(0, 1), face: 0, anim: Z.rnd(0, 6), state: 'move', converted, r: Z.BODY_R * T.scale,
+      dodge: T.dodge || 0, fear: T.fear || 0, taunt: T.taunt || 0,
     };
   }
   function makeKing(B, cls, l, x, z) {
     const s = Z.kingStats(cls, B.mods, B.kingLv);
-    return { id: uid++, type: 'king', king: cls, isKing: true, l, x, z, hp: s.hp, maxHp: s.hp, speed: s.speed, bite: s.bite, barrier: s.barrier, range: s.range, spit: s.spit, spitCd: s.spitCd, aura: s.aura, breaker: s.breaker, smashT: 0, cd: 0, face: 0, anim: 0, state: 'move', r: 0.3 };
+    return { id: uid++, type: 'king', king: cls, isKing: true, l, x, z, hp: s.hp, maxHp: s.hp, speed: s.speed, bite: s.bite, barrier: s.barrier, range: s.range, spit: s.spit, spitCd: s.spitCd, aura: s.aura, breaker: s.breaker, smashT: 0, cd: 0, face: 0, anim: 0, state: 'move', r: 0.3, kTaunt: Z.KINGS[cls].taunt || null, tauntT: 0 };
   }
   // 戰況日誌存 key＋參數，顯示時才翻譯（切換語言會跟著換）
   const log = (B, k, p, kind) => { B.log.unshift({ t: B.t, k, p: p || {}, kind: kind || '' }); if (B.log.length > 60) B.log.pop(); };
@@ -48,14 +49,14 @@
       lv, levelIdx, w, mods: Z.mods(save), wallBonus: save.lair.bombshop || 0, t: 0, zombies: [], humans: [], proj: [], fx: [], log: [],
       // 設定完全軍同時出動（不再有出發秒數）
       waves: plan.waves.map((v, i) => Object.assign({ spawned: false, n: i + 1 }, v, { delay: 0 })).filter(v => v.count > 0 && v.gx != null),
-      kingPlan: plan.king && plan.king.on && plan.king.gx != null ? Object.assign({ spawned: false }, plan.king, { delay: 0 }) : null,
+      kingPlan: plan.king && plan.king.gx != null ? Object.assign({ spawned: false }, plan.king, { delay: 0 }) : null, // 殭屍王一定一起出征（倒下不算失敗）
       kingCls: save.king, kingLv: save.kingLv || 1, kingConv: 0, conv: 0, killed: {}, used: {}, fields: {}, fieldT: 0, result: null, kingOrder: null,
     };
     B.timeLimit = lv.time || Z.TIME_LIMIT;
     // 槍手：地圖上的數字
     w.posts.forEach(({ wp, l, x, z }, n) => {
-      const p = Z.cellToWorld(l, x, z), W = Z.WEAPONS[wp];
-      B.humans.push({ r: 0.22, id: uid++, kind: 'gunner', nameP: { w: { k: `wp.${wp}.name` }, n: n + 1 }, weapon: wp, l, x: p.x, z: p.z, resist: Z.HUMAN_RESIST.gunner * (lv.armor || 1), maxResist: Z.HUMAN_RESIST.gunner * (lv.armor || 1), mag: W.mag, cd: Z.rnd(0, 0.6), reload: 0, jam: 0, face: 0, anim: 0 });
+      const p = Z.cellToWorld(l, x, z), W = Z.WEAPONS[wp], sp = Z.HUMAN_SPECIAL[wp], res = Z.HUMAN_RESIST.gunner * (lv.armor || 1) * (sp ? sp.resist : 1);
+      B.humans.push({ r: 0.22, id: uid++, kind: 'gunner', nameP: { w: { k: `wp.${wp}.name` }, n: n + 1 }, nameKey: sp ? sp.name : 'gun.name', boss: !!(sp && sp.boss), elite: !!(sp && sp.elite), weapon: wp, l, x: p.x, z: p.z, resist: res, maxResist: res, mag: W.mag, cd: Z.rnd(0, 0.6), reload: 0, jam: 0, face: 0, anim: 0 });
     });
     // 平民：隨機站在一樓室內地板（不站槍手、樓梯的位置）
     const used = new Set(w.posts.map(p => `${p.l},${p.x},${p.z}`));
@@ -76,14 +77,19 @@
   function refreshReach(B) {
     const w = B.w, src = [];
     for (let j = 0; j < w.W * w.W; j++) if (w.spawn[j]) src.push(j);
-    B.reach = Z.field(w, src);
+    B.reach = Z.field(w, src, { noClimb: true }); // 用走的到得了
+    B.reachC = Z.field(w, src);                   // 加上爬高台才到得了
   }
   const reachable = (B, h) => { const c = cellOf(h); return isFinite(B.reach[Z.idx(c.l, c.x, c.z)]); };
+  const climbable = (B, h) => { const c = cellOf(h); return isFinite(B.reachC[Z.idx(c.l, c.x, c.z)]); };
   function cellOf(a) { const c = Z.worldToCell(a.x, a.z); return { l: a.l, x: c.x, z: c.z }; }
   function refreshFields(B) {
     const w = B.w, alive = B.humans.filter(h => !h.turning);
     const hs = alive.map(h => { const c = cellOf(h); return Z.idx(c.l, c.x, c.z); });
-    B.fields.human = Z.field(w, hs);
+    // 先打走得到的人；地面上走得到的都感染完了，才去爬瞭望台（避免整群跑去爬重機槍塔，也不會最後卡在樓下）
+    const walk = alive.filter(h => reachable(B, h)), climbOnly = alive.filter(h => !reachable(B, h) && climbable(B, h));
+    const tgt = (walk.length ? walk : climbOnly.length ? climbOnly : alive).map(h => { const c = cellOf(h); return Z.idx(c.l, c.x, c.z); });
+    B.fields.human = Z.field(w, tgt, walk.length ? { noClimb: true } : null);
     // 人類躲在沙包裡、或站在沒樓梯的瞭望台（走不到）時：殭屍走到他旁邊「走得到」的地面（噴吐屍就能從那裡吐）
     //   只挑出生區走得到、頭上沒遮蔽的格子（站在瞭望台正下方會被台子擋住視線）；照正常路線走（會繞去鐵門，不會擠外圍牆）
     const near = hs.slice();
@@ -116,7 +122,7 @@
     });
     B.fields.door = src.length ? Z.field(w, src) : null;
     // 破牆者：一樣往人類走，但完好的門窗對牠來說很便宜（打一下就破），會直接破門抄近路
-    B.fields.bar = B.kingCls === 'breaker' ? Z.field(w, alive.map(h => { const c = cellOf(h); return Z.idx(c.l, c.x, c.z); }), { cheapBar: true }) : null;
+    B.fields.bar = B.kingCls === 'breaker' ? Z.field(w, tgt, { cheapBar: true, noClimb: !!walk.length }) : null;
     if (B.kingOrder) B.fields.king = Z.field(w, [Z.idx(B.kingOrder.l, B.kingOrder.x, B.kingOrder.z)], { cheapBar: B.kingCls === 'breaker' });
   }
   Bt.orderKing = function (B, wx, wz) {
@@ -157,7 +163,8 @@
   function turnHuman(B, h, byKing) {
     h.turning = Z.TURN_TIME; h.resist = 0;
     if (byKing) B.kingConv++;
-    if (h.kind === 'gunner') log(B, 'log.gunTurn', { name: { k: 'gun.name', p: h.nameP } }, 'conv'); else log(B, 'log.civTurn', null, 'conv');
+    if (h.boss) log(B, 'log.bossTurn', null, 'big');
+    else if (h.kind === 'gunner') log(B, 'log.gunTurn', { name: { k: h.nameKey, p: h.nameP } }, 'conv'); else log(B, 'log.civTurn', null, 'conv');
   }
   function hurtHuman(B, h, amount, byKing) {
     if (h.turning) return;
@@ -178,7 +185,7 @@
       w.barriers.forEach(b => {
         if (b.hp <= 0) return;
         const hit = b.cells.some(([cx, cz]) => { const p = Z.cellToWorld(0, cx, cz); return Math.hypot(p.x - z.x, p.z - z.z) <= R + 0.5; });
-        if (hit) breakBarrier(B, b, { k: 'zt.bomber.name' });
+        if (hit) breakBarrier(B, b, zname(z));
       });
       // 牆壁：貼著炸才有用，要炸兩次才破
       const wr = Z.WALL_BLAST_R + 0.15 * (B.wallBonus || 0);
@@ -217,14 +224,17 @@
     // 號令屍王光環
     let mul = 1;
     const king = B.zombies.find(k => k.isKing && k.hp > 0 && k.aura);
-    if (king && king !== z && Math.hypot(king.x - z.x, king.z - z.z) <= king.aura) { mul = 1.3; z.hp = Math.min(z.maxHp, z.hp + z.maxHp * 0.02 * dt); }
+    if (king && king !== z && Math.hypot(king.x - z.x, king.z - z.z) <= king.aura) { mul = 1.3; z.hp = Math.min(z.maxHp, z.hp + z.maxHp * 0.02 * dt); } // 號令屍王：全場（aura 999）
+    // 肉魁儡：挑釁 5 秒、冷卻 5 秒輪流
+    if (z.kTaunt) { z.tauntT += dt; const was = z.taunting; z.taunting = z.tauntT % (z.kTaunt.on + z.kTaunt.cd) < z.kTaunt.on; if (z.taunting && !was) log(B, 'log.taunt', null, 'big'); }
     // 1. 咬：同樓層、貼身
     const h = nearestHuman(B, z, z.isKing ? 1.15 : 0.95, true);
-    if (h && z.type === 'bomber') { explode(B, z); return; }
+    if (h && z.blast) { explode(B, z); return; }
     if (h && (h.biters < 2 || z.isKing)) {
       h.biters++;
       z.state = 'bite'; z.face = Math.atan2(h.x - z.x, h.z - z.z);
       hurtHuman(B, h, z.bite * mul * dt, z.isKing); h.bitT = 0.3; // 畫面上顯示「被咬！」
+      if (z.fear && !h.turning) { if (!(h.fearT > 0)) log(B, 'log.fear', { name: h.kind === 'gunner' ? { k: h.nameKey, p: h.nameP } : { k: 'civ.name' } }, 'good'); h.fearT = z.fear; } // UIUX 美術屍：恐懼
       return;
     }
     // 2. 遠程感染（噴吐屍、劇毒屍王）
@@ -249,7 +259,7 @@
     let field = B.fields.human;
     if (z.isKing && B.kingOrder) field = B.fields.king;
     else if (z.breaker && B.fields.bar) field = B.fields.bar;
-    else if (z.type === 'bomber' && B.fields.door) field = B.fields.door;
+    else if (z.blast && B.fields.door) field = B.fields.door;
     if (!field) { z.state = 'idle'; return; }
     const c = cellOf(z);
     if (!Z.inMap(c.x, c.z)) { z.x *= 0.98; z.z *= 0.98; return; }
@@ -258,18 +268,25 @@
     const n = Z.nextStep(w, field, c.l, c.x, c.z);
     if (n < 0) {
       if (z.isKing && B.kingOrder) { B.kingOrder = null; }
-      if (z.type === 'bomber' && field === B.fields.door) { bomberApproach(B, z, field, c, dt); return; }
+      if (z.blast && field === B.fields.door) { bomberApproach(B, z, field, c, dt); return; }
       z.state = 'idle'; return;
     }
     const t = Z.unIdx(n);
-    if (t.l !== c.l) { // 爬樓梯
+    if (t.l !== c.l) { // 爬樓梯；瞭望台這種高台要慢慢爬
+      const ia = Z.idx(c.l, c.x, c.z), lk = w.links.find(L => (L[0] === ia && L[1] === n) || (L[1] === ia && L[0] === n));
+      if (lk && lk[3] > 0) {
+        z.state = 'climb'; z.climbDur = lk[3]; z.climbUp = t.l > c.l; z.climbT = (z.climbT || 0) + dt;
+        if (z.climbT < z.climbDur) return;
+      }
+      z.climbT = 0;
       const p = Z.cellToWorld(t.l, t.x, t.z);
       z.l = t.l; z.x = p.x; z.z = p.z; return;
     }
+    z.climbT = 0;
     const bi = w.bar[t.l][t.z * Z.W + t.x];
     if (bi >= 0 && w.barriers[bi].hp > 0) {
       const b = w.barriers[bi];
-      if (z.type === 'bomber') { explode(B, z); return; }
+      if (z.blast) { explode(B, z); return; }
       z.state = 'smash';
       const p = Z.cellToWorld(t.l, t.x, t.z);
       z.face = Math.atan2(p.x - z.x, p.z - z.z);
@@ -340,24 +357,31 @@
   function gunnerUpdate(B, h, dt) {
     const W = Z.WEAPONS[h.weapon];
     h.anim += dt;
+    const feared = h.fearT > 0, reloadT = W.reload * (feared ? Z.FEAR.reload : 1);
     if (h.jam > 0) { h.jam -= dt; if (h.jam <= 0) h.status = ''; return; }
     if (h.reload > 0) { h.reload -= dt; if (h.reload <= 0) { h.mag = W.mag; h.status = ''; } return; }
     h.cd -= dt;
-    // 找射程內、看得到的最近殭屍
-    let tgt = null, bd = W.range;
-    for (const z of B.zombies) {
+    // 挑釁：肉魁儡（全地圖，命中 -15%）＞ PM 殭屍（6 格內）＞ 射程內最近的殭屍；都要看得到、打得到
+    let tgt = null, bd = W.range, acc = W.acc;
+    const can = z => { const d = dist3(z, h); return d < W.range && losAB(B.w, h, z) ? d : -1; };
+    const king = B.zombies.find(z => z.isKing && z.hp > 0 && z.taunting);
+    if (king) { const d = can(king); if (d >= 0) { tgt = king; bd = d; acc *= king.kTaunt.acc; } }
+    if (!tgt) for (const z of B.zombies) { if (z.hp <= 0 || !z.taunt || Math.hypot(z.x - h.x, z.z - h.z) > z.taunt) continue; const d = can(z); if (d >= 0 && (!tgt || d < bd)) { tgt = z; bd = d; } }
+    if (!tgt) for (const z of B.zombies) {
       if (z.hp <= 0) continue;
       const d = dist3(z, h);
       if (d < bd && losAB(B.w, h, z)) { bd = d; tgt = z; }
     }
-    if (!tgt) { if (h.mag < W.mag * 0.5) { h.reload = W.reload; h.status = 'reload'; } return; }
+    h.taunted = !!(tgt && (tgt.taunting || tgt.taunt));
+    if (!tgt) { if (h.mag < W.mag * 0.5) { h.reload = reloadT; h.status = 'reload'; } return; }
     h.face = Math.atan2(tgt.x - h.x, tgt.z - h.z);
     if (h.cd > 0) return;
     h.cd = 1 / W.rate;
-    if (Math.random() < W.jam) { h.jam = Z.UNJAM; h.status = 'jam'; log(B, 'log.jam', { name: { k: 'gun.name', p: h.nameP } }, 'good'); return; }
+    if (Math.random() < W.jam * (feared ? Z.FEAR.jam : 1)) { h.jam = Z.UNJAM; h.status = 'jam'; log(B, 'log.jam', { name: { k: h.nameKey, p: h.nameP } }, 'good'); return; }
     h.mag--;
+    if (W.splash) { rocket(B, h, tgt, W, acc * (1 - 0.35 * bd / W.range)); if (h.mag <= 0) { h.reload = reloadT; h.status = 'reload'; } return; }
     for (let p = 0; p < W.pellets; p++) {
-      const hit = Math.random() < W.acc * (1 - 0.35 * bd / W.range);
+      const hit = Math.random() < acc * (1 - 0.35 * bd / W.range) && !(tgt.dodge && Math.random() < tgt.dodge); // 閃子彈
       const ty = tgt.l * Z.FLOOR_H + 1.0;
       if (hit) {
         tgt.hp -= W.dmg * (B.lv.fire || 1); // 關卡火力加成（越後面的守軍越精銳）
@@ -366,13 +390,27 @@
           tgt.dead = 'killed';
           B.killed[tgt.type] = (B.killed[tgt.type] || 0) + 1;
           if (tgt.isKing) log(B, 'log.kingDown', null, 'bad');
-          if (tgt.type === 'bomber') explode(B, tgt); // 爆破屍被打死也會炸
+          if (tgt.blast) explode(B, tgt); // 爆破屍被打死也會炸
         }
       } else {
         fx(B, { kind: 'shot', x0: h.x, y0: h.l * Z.FLOOR_H + 1.15, z0: h.z, x1: tgt.x + Z.rnd(-1.5, 1.5), y1: ty + Z.rnd(-0.5, 1), z1: tgt.z + Z.rnd(-1.5, 1.5), hit: false, t: 0 });
       }
     }
-    if (h.mag <= 0) { h.reload = W.reload; h.status = 'reload'; }
+    if (h.mag <= 0) { h.reload = reloadT; h.status = 'reload'; }
+  }
+  // 火箭炮：打在目標附近（沒打中就偏一點），小範圍爆炸
+  function rocket(B, h, tgt, W, hitP) {
+    const miss = Math.random() >= hitP, ix = tgt.x + (miss ? Z.rnd(-2, 2) : 0), iz = tgt.z + (miss ? Z.rnd(-2, 2) : 0), il = tgt.l;
+    fx(B, { kind: 'shot', x0: h.x, y0: h.l * Z.FLOOR_H + 1.3, z0: h.z, x1: ix, y1: il * Z.FLOOR_H + 0.6, z1: iz, hit: true, rocket: true, t: 0 });
+    fx(B, { kind: 'boom', x: ix, y: il * Z.FLOOR_H, z: iz, r: W.splash, t: 0, rocket: true });
+    let n = 0;
+    for (const z of B.zombies) {
+      if (z.hp <= 0 || z.l !== il) continue;
+      const d = Math.hypot(z.x - ix, z.z - iz); if (d > W.splash) continue;
+      z.hp -= W.dmg * Math.sqrt(B.lv.fire || 1) * (1 - 0.5 * d / W.splash); n++; // 火箭只吃火力倍率的平方根，不然後期一發清場
+      if (z.hp <= 0 && !z.dead) { z.dead = 'killed'; B.killed[z.type] = (B.killed[z.type] || 0) + 1; if (z.isKing) log(B, 'log.kingDown', null, 'bad'); if (z.blast) explode(B, z); }
+    }
+    if (n >= 2) log(B, 'log.rocket', { n }, 'bad');
   }
   function civUpdate(B, h, dt) {
     h.anim += dt; h.think -= dt;
@@ -394,7 +432,7 @@
       if (best) { h.tx = best.x; h.tz = best.z; }
     }
     const dx = h.tx - h.x, dz = h.tz - h.z, d = Math.hypot(dx, dz);
-    if (d > 0.05) { const sp = (h.panic ? 2.4 : 0.8) * dt; h.face = Math.atan2(dx, dz); tryMove(B, h, dx / d * Math.min(sp, d), dz / d * Math.min(sp, d)); h.moving = true; } else h.moving = false;
+    if (d > 0.05) { const sp = (h.panic ? 2.4 : 0.8) * dt * (h.fearT > 0 ? Z.FEAR.move : 1); h.face = Math.atan2(dx, dz); tryMove(B, h, dx / d * Math.min(sp, d), dz / d * Math.min(sp, d)); h.moving = true; } else h.moving = false;
   }
 
   // ---- 防卡住 ----
@@ -415,7 +453,7 @@
   const STUCK_T = 6, CROWD_T = 12;
   function unstick(B, z, dt) {
     const p = z.prog || (z.prog = { x: z.x, z: z.z, l: z.l, t: 0, tries: 0 });
-    if (z.state === 'bite' || z.state === 'spit' || z.state === 'smash' || Math.hypot(z.x - p.x, z.z - p.z) > 0.6 || z.l !== p.l) {
+    if (z.state === 'bite' || z.state === 'spit' || z.state === 'smash' || z.state === 'climb' || Math.hypot(z.x - p.x, z.z - p.z) > 0.6 || z.l !== p.l) {
       if (Math.hypot(z.x - p.x, z.z - p.z) > 2 || z.l !== p.l || z.state !== 'move') p.tries = 0;
       p.x = z.x; p.z = z.z; p.l = z.l; p.t = 0; return;
     }
@@ -429,7 +467,7 @@
     if (p.t < (crowd >= 3 ? CROWD_T : STUCK_T)) return;
     const w = B.w, c = cellOf(z);
     let field = B.fields.human;
-    if (z.isKing && B.kingOrder) field = B.fields.king; else if (z.type === 'bomber' && B.fields.door) field = B.fields.door;
+    if (z.isKing && B.kingOrder) field = B.fields.king; else if (z.blast && B.fields.door) field = B.fields.door;
     const n = field && Z.inMap(c.x, c.z) ? Z.nextStep(w, field, c.l, c.x, c.z) : -1, u = n >= 0 ? Z.unIdx(n) : null;
     if ((p.tries === 0 || crowd >= 3) && u && Z.standable(w, u.l, u.x, u.z)) { // 排隊中只往前擠，不送回出生點
       const q = Z.cellToWorld(u.l, u.x, u.z); z.l = u.l; z.x = q.x; z.z = q.z; // 第一次：直接站到下一格中心
@@ -474,6 +512,7 @@
         return;
       }
       if (h.bitT > 0) h.bitT -= dt;
+      if (h.fearT > 0) h.fearT -= dt;
       if (h.kind === 'gunner') gunnerUpdate(B, h, dt); else civUpdate(B, h, dt);
     });
     B.humans = B.humans.filter(h => !h.gone);
@@ -502,7 +541,7 @@
     const convAlive = B.zombies.filter(z => z.hp > 0 && z.converted).length;
     const flesh = B.conv * 15 + (win ? B.lv.reward : 0);
     const kingWent = !!(B.kingPlan && B.kingPlan.spawned);
-    B.result = { win, why, conv: B.conv, kingConv: B.kingConv, convAlive, survivors, flesh, time: B.t, kingWent };
+    B.result = { win, why, ending: !!(win && B.lv.final), conv: B.conv, kingConv: B.kingConv, convAlive, survivors, flesh, time: B.t, kingWent };
     B.result.kingXp = kingWent ? Z.kingXpGain(B.result, B.levelIdx) : 0;
     if (win) log(B, 'log.win', null, 'big'); else log(B, 'log.lose', { why: { k: why } }, 'bad');
   }
