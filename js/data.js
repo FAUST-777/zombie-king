@@ -73,7 +73,8 @@ window.Z = window.Z || {};
   Z.GACHA_COST = 50; // 隨機召喚：1~3 隻，依權重抽種類
 
   // ---- 關卡（人類據點）----
-  // armor＝槍手抵抗（被咬多久才變）、fire＝槍手傷害倍率、bar＝門窗血量倍率；用「參考軍隊」模擬約 70~100% 勝率調的（見開發紀錄）
+  // armor＝槍手抵抗（被咬多久才變；不要調太高，不然殭屍咬很久看起來像卡住）、fire＝槍手傷害倍率（主要難度旋鈕）、bar＝門窗血量倍率
+  // 用「參考軍隊」模擬約 70~100% 勝率調的（見開發紀錄）
   // 地圖用文字 stamps 拼：{ x, z, f(樓層 0/1), rows }，字元說明見 world.js 開頭；空白＝不覆蓋
   // 槍手直接寫在地圖上（數字＝槍種），所以「換槍／加人」改地圖就好
   const S = (x, z, rows, f) => ({ x, z, f: f || 0, rows });
@@ -107,7 +108,7 @@ window.Z = window.Z || {};
         S(4, 27, ['xx']), S(29, 26, ['xx']), S(6, 7, ['T']), S(29, 8, ['T']), S(30, 30, ['T']),
       ] },
     { // 2. 加油站便利店
-      size: 38, bar: 1.1, armor: 3.0, fire: 2.0, civ: 6, reward: 220, time: 300,
+      size: 38, bar: 1.1, armor: 1.5, fire: 2.7, civ: 6, reward: 220, time: 300,
       stamps: [
         ...store(13, 13, [
           '###d###w#w##',
@@ -129,7 +130,7 @@ window.Z = window.Z || {};
         S(13, 27, ['p...p...p...p']), S(4, 6, ['xx']), S(31, 30, ['xx']), S(5, 33, ['T']),
       ] },
     { // 3. 警察駐守便利店
-      size: 40, bar: 2.0, armor: 3.6, fire: 1.8, civ: 6, reward: 400, time: 330,
+      size: 40, bar: 2.0, armor: 2.0, fire: 2.9, civ: 6, reward: 400, time: 330,
       stamps: [
         ...store(14, 12, [
           '###d###w#w##',
@@ -151,7 +152,7 @@ window.Z = window.Z || {};
         nest(13, 23, 6), S(22, 23, ['====', '=.3=', '====']), S(5, 30, ['xx']), S(33, 5, ['xx']),
       ] },
     { // 4. 社區診所
-      size: 44, bar: 1.6, armor: 5.8, fire: 3.6, civ: 9, reward: 600, time: 360,
+      size: 44, bar: 1.6, armor: 1.6, fire: 8.4, civ: 9, reward: 600, time: 360,
       stamps: [
         S(13, 14, [
           '##w####d####w#####',
@@ -182,7 +183,7 @@ window.Z = window.Z || {};
         nest(27, 29, 3), S(6, 30, ['xxx']), S(36, 8, ['T']), S(6, 8, ['T']), S(37, 34, ['xx']),
       ] },
     { // 5. 小學校舍：L 型教室＋圍起來的操場（鐵門）
-      size: 48, bar: 1.4, armor: 3.9, fire: 2.8, civ: 12, reward: 800, time: 420,
+      size: 48, bar: 1.4, armor: 1.4, fire: 4.3, civ: 12, reward: 800, time: 420,
       stamps: [
         S(12, 10, [
           '##w###w###w##d##w###w###',
@@ -219,7 +220,7 @@ window.Z = window.Z || {};
         S(4, 36, ['xx']), S(44, 8, ['T']), S(6, 6, ['T']),
       ] },
     { // 6. 購物中心：兩層、中庭挑空、很多店面（店裡也有玻璃櫥窗跟門）
-      size: 52, bar: 1.5, armor: 4.2, fire: 3.0, civ: 16, reward: 1000, time: 480,
+      size: 52, bar: 1.5, armor: 1.4, fire: 5.4, civ: 16, reward: 1000, time: 480,
       stamps: [
         S(12, 14, [
           '####w####w####d####w####w###',
@@ -262,7 +263,7 @@ window.Z = window.Z || {};
         S(8, 38, ['x.x.x.x.x']), S(34, 39, ['x.x.x.x']), S(5, 6, ['T']), S(46, 6, ['T']), S(46, 46, ['T']),
       ] },
     { // 7. 警察局：圍牆大院（鐵門）、沙包、四座瞭望台
-      size: 54, bar: 2.0, armor: 4.2, fire: 1.9, civ: 6, reward: 1500, time: 540,
+      size: 54, bar: 2.0, armor: 2.2, fire: 4.7, civ: 6, reward: 1500, time: 540,
       stamps: [
         S(8, 8, ring(38, 38)), S(26, 45, ['GG']), S(26, 8, ['GG']),
         S(17, 15, [
@@ -296,7 +297,7 @@ window.Z = window.Z || {};
         S(20, 31, ['x..x']), S(31, 31, ['x..x']), S(2, 30, ['xx']), S(49, 20, ['xx']),
       ] },
     { // 8. 軍事基地：大圍牆兩道鐵門、兩棟營房、兩層指揮碉堡、四座瞭望台、沙包陣地
-      size: 66, bar: 2.4, armor: 6.5, fire: 2.5, civ: 5, reward: 2500, time: 600,
+      size: 66, bar: 2.4, armor: 2.6, fire: 5.4, civ: 5, reward: 2500, time: 600,
       stamps: shift([
         S(5, 5, ring(50, 50)), S(29, 54, ['GG']), S(5, 29, ['G', 'G']),
         S(10, 12, [

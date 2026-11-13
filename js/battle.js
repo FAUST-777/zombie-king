@@ -84,19 +84,25 @@
     const w = B.w, alive = B.humans.filter(h => !h.turning);
     const hs = alive.map(h => { const c = cellOf(h); return Z.idx(c.l, c.x, c.z); });
     B.fields.human = Z.field(w, hs);
-    // 人類躲在矮牆後面、或站在沒樓梯的瞭望台（走不到）時：殭屍至少走到附近（噴吐屍就能從那裡吐）
-    //   瞭望台上的人 → 目標改成台子周圍 2~3 格、頭上沒遮蔽的地面（站正下方會被台子擋住視線）
+    // 人類躲在沙包裡、或站在沒樓梯的瞭望台（走不到）時：殭屍走到他旁邊「走得到」的地面（噴吐屍就能從那裡吐）
+    //   只挑出生區走得到、頭上沒遮蔽的格子（站在瞭望台正下方會被台子擋住視線）；照正常路線走（會繞去鐵門，不會擠外圍牆）
     const near = hs.slice();
     alive.forEach(h => {
-      if (h.l !== 1 || reachable(B, h)) return;
+      if (reachable(B, h)) return;
       const c = cellOf(h);
-      for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
-        const x = c.x + dx, z = c.z + dz;
-        if (Math.max(Math.abs(dx), Math.abs(dz)) < 2 || !Z.inMap(x, z) || w.k[1][z * w.W + x] !== Z.K.VOID || !Z.standable(w, 0, x, z)) continue;
-        near.push(Z.idx(0, x, z));
+      for (let R = 3; R <= 6; R += 3) {
+        let added = 0;
+        for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+          const x = c.x + dx, z = c.z + dz;
+          if (!Z.inMap(x, z) || (h.l === 1 && Math.max(Math.abs(dx), Math.abs(dz)) < 2)) continue;
+          const j = z * w.W + x;
+          if (w.k[1][j] !== Z.K.VOID || !Z.standable(w, 0, x, z) || !isFinite(B.reach[Z.idx(0, x, z)])) continue;
+          near.push(Z.idx(0, x, z)); added++;
+        }
+        if (added) break;
       }
     });
-    B.fields.near = Z.field(w, near, { lowPass: true });
+    B.fields.near = Z.field(w, near);
     // 爆破屍目標：門（最好炸）＞窗＞炸過一次的牆（補第二炸）＞完好的牆（要兩隻）
     // 門窗都破了就不炸牆，直接衝去人群自爆
     const src = [];
@@ -218,7 +224,7 @@
     if (h && (h.biters < 2 || z.isKing)) {
       h.biters++;
       z.state = 'bite'; z.face = Math.atan2(h.x - z.x, h.z - z.z);
-      hurtHuman(B, h, z.bite * mul * dt, z.isKing);
+      hurtHuman(B, h, z.bite * mul * dt, z.isKing); h.bitT = 0.3; // 畫面上顯示「被咬！」
       return;
     }
     // 2. 遠程感染（噴吐屍、劇毒屍王）
@@ -391,6 +397,49 @@
     if (d > 0.05) { const sp = (h.panic ? 2.4 : 0.8) * dt; h.face = Math.atan2(dx, dz); tryMove(B, h, dx / d * Math.min(sp, d), dz / d * Math.min(sp, d)); h.moving = true; } else h.moving = false;
   }
 
+  // ---- 防卡住 ----
+  // 找離 (wx,wz) 最近、符合條件的一樓格子（j = 一樓格子 index），回傳世界座標
+  function nearestCell(B, wx, wz, ok) {
+    const w = B.w, W = w.W, c = Z.worldToCell(wx, wz);
+    for (let r = 0; r < W; r++) {
+      let best = null, bd = Infinity;
+      for (let z = c.z - r; z <= c.z + r; z++) for (let x = c.x - r; x <= c.x + r; x++) {
+        if (Math.max(Math.abs(x - c.x), Math.abs(z - c.z)) !== r || !Z.inMap(x, z) || !ok(z * W + x)) continue;
+        const d = Math.hypot(x - c.x, z - c.z); if (d < bd) { bd = d; best = { x, z }; }
+      }
+      if (best) return Z.cellToWorld(0, best.x, best.z);
+    }
+    return null;
+  }
+  // 殭屍一段時間沒進展（沒移動、沒咬、沒吐、沒拆）→ 先跳到路徑上的下一格；還是卡 → 送回最近的出生點重新出發
+  const STUCK_T = 6, CROWD_T = 12;
+  function unstick(B, z, dt) {
+    const p = z.prog || (z.prog = { x: z.x, z: z.z, l: z.l, t: 0, tries: 0 });
+    if (z.state === 'bite' || z.state === 'spit' || z.state === 'smash' || Math.hypot(z.x - p.x, z.z - p.z) > 0.6 || z.l !== p.l) {
+      if (Math.hypot(z.x - p.x, z.z - p.z) > 2 || z.l !== p.l || z.state !== 'move') p.tries = 0;
+      p.x = z.x; p.z = z.z; p.l = z.l; p.t = 0; return;
+    }
+    // 不算卡住：旁邊就有人類（排隊等咬）、或已經站在距離場的最低點（例如擠在矮牆邊等噴吐屍）
+    const c0 = cellOf(z);
+    const waiting = B.humans.some(h => h.l === z.l && !h.turning && Math.hypot(h.x - z.x, h.z - z.z) < 1.6);
+    const atGoal = z.state === 'idle' && Z.inMap(c0.x, c0.z) && [B.fields.human, B.fields.near].some(f => f && f[Z.idx(c0.l, c0.x, c0.z)] < 1.5);
+    if (waiting || atGoal) { p.t = 0; return; }
+    p.t += dt;
+    let crowd = 0; for (const o of B.zombies) if (o !== z && o.hp > 0 && o.l === z.l && Math.abs(o.x - z.x) < 1.2 && Math.abs(o.z - z.z) < 1.2) crowd++;
+    if (p.t < (crowd >= 3 ? CROWD_T : STUCK_T)) return;
+    const w = B.w, c = cellOf(z);
+    let field = B.fields.human;
+    if (z.isKing && B.kingOrder) field = B.fields.king; else if (z.type === 'bomber' && B.fields.door) field = B.fields.door;
+    const n = field && Z.inMap(c.x, c.z) ? Z.nextStep(w, field, c.l, c.x, c.z) : -1, u = n >= 0 ? Z.unIdx(n) : null;
+    if ((p.tries === 0 || crowd >= 3) && u && Z.standable(w, u.l, u.x, u.z)) { // 排隊中只往前擠，不送回出生點
+      const q = Z.cellToWorld(u.l, u.x, u.z); z.l = u.l; z.x = q.x; z.z = q.z; // 第一次：直接站到下一格中心
+    } else {
+      const q = nearestCell(B, z.x, z.z, j => w.spawn[j]); // 第二次：回出生區重新找路
+      if (q) { fx(B, { kind: 'turn', x: z.x, y: z.l * Z.FLOOR_H, z: z.z, t: 0 }); z.l = 0; z.x = q.x + Z.rnd(-0.3, 0.3); z.z = q.z + Z.rnd(-0.3, 0.3); }
+    }
+    p.tries++; p.x = z.x; p.z = z.z; p.l = z.l; p.t = 0; B.unstuck = (B.unstuck || 0) + 1;
+  }
+
   // ---- 每一步 ----
   Bt.step = function (B, dt) {
     if (B.result) return;
@@ -409,19 +458,22 @@
     B.humans.forEach(h => { h.biters = 0; }); // 一個人同時最多被 2 隻咬
     B.fieldT -= dt;
     if (B.fieldT <= 0) { B.fieldT = 0.5; refreshFields(B); }
-    B.zombies.forEach(z => { if (z.hp > 0) zombieUpdate(B, z, dt); });
+    B.zombies.forEach(z => { if (z.hp > 0) { zombieUpdate(B, z, dt); unstick(B, z, dt); } });
     separate(B);
     B.humans.forEach(h => {
       if (h.turning) {
         h.turning -= dt;
         if (h.turning <= 0) {
           h.gone = true; B.conv++;
-          const z = makeZombie(B, Z.INFECTED, h.l, h.x, h.z, true);
+          let p = { l: h.l, x: h.x, z: h.z };
+          if (!reachable(B, h)) { const q = nearestCell(B, h.x, h.z, j => isFinite(B.reach[j]) && Z.standable(B.w, 0, j % B.w.W, (j - j % B.w.W) / B.w.W)); if (q) p = { l: 0, x: q.x, z: q.z }; }
+          const z = makeZombie(B, Z.INFECTED, p.l, p.x, p.z, true);
           B.zombies.push(z);
           fx(B, { kind: 'turn', x: h.x, y: h.l * Z.FLOOR_H, z: h.z, t: 0 });
         }
         return;
       }
+      if (h.bitT > 0) h.bitT -= dt;
       if (h.kind === 'gunner') gunnerUpdate(B, h, dt); else civUpdate(B, h, dt);
     });
     B.humans = B.humans.filter(h => !h.gone);

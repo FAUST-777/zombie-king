@@ -152,6 +152,7 @@ Z.I18N['zh-CN'] = {
  "st.reload": "换弹中",
  "st.jam": "卡弹！",
  "st.turn": "感染中",
+ "st.bit": "被咬！",
  "hud.time": "时间",
  "hud.humans": "人类",
  "hud.zombies": "僵尸",

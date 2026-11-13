@@ -62,7 +62,7 @@ Z.I18N['en'] = {
   'bt.title': 'Raid: {lv}', 'bt.pause': 'Pause', 'bt.retreat': 'Retreat', 'bt.retreatSure': 'Really retreat?', 'bt.waves': 'Waves', 'bt.log': 'Battle log',
   'bt.kingHp': 'King HP {hp}/{max}. Click the ground to move.', 'bt.kingDown': 'The King has fallen.', 'bt.noKing': 'No King this raid.',
   'bt.noWave': 'No waves', 'bt.humans': 'Defenders (civilians {n})', 'bt.allGunTurned': 'All gunners infected!',
-  'st.reload': 'Reloading', 'st.jam': 'JAMMED!', 'st.turn': 'Turning',
+  'st.reload': 'Reloading', 'st.jam': 'JAMMED!', 'st.turn': 'Turning', 'st.bit': 'BITTEN!',
   'hud.time': 'Time', 'hud.humans': 'Humans', 'hud.zombies': 'Zombies', 'hud.conv': 'Turned',
   'log.start': 'Raid on {lv}!', 'log.gunTurn': '{name} got infected!', 'log.civTurn': 'A clerk / customer got infected!', 'log.barBreak': '{bar} smashed by {by}!',
   'log.wallHole': 'A {n}-tile hole blown in the wall!', 'log.wallCrack': 'Wall cracked (one more blast breaks it)', 'log.jam': '{name} jammed!', 'log.kingDown': 'The King has fallen!',

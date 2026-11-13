@@ -71,7 +71,7 @@ Z.I18N['zh-TW'] = {
   'bt.title': '進攻 {lv}', 'bt.pause': '暫停', 'bt.retreat': '撤退', 'bt.retreatSure': '確定撤退？', 'bt.waves': '波次', 'bt.log': '戰況',
   'bt.kingHp': '殭屍王 HP {hp}／{max}。點地面指揮移動。', 'bt.kingDown': '殭屍王倒下了。', 'bt.noKing': '這場沒帶殭屍王。',
   'bt.noWave': '沒有波次', 'bt.humans': '人類守軍（平民 {n}）', 'bt.allGunTurned': '槍手全部感染了！',
-  'st.reload': '換彈中', 'st.jam': '卡彈！', 'st.turn': '感染中',
+  'st.reload': '換彈中', 'st.jam': '卡彈！', 'st.turn': '感染中', 'st.bit': '被咬！',
   'hud.time': '時間', 'hud.humans': '人類', 'hud.zombies': '殭屍', 'hud.conv': '轉化',
   'log.start': '進攻 {lv}！', 'log.gunTurn': '{name}被感染了！', 'log.civTurn': '一位店員／客人被感染了！', 'log.barBreak': '{bar}被{by}打破了！',
   'log.wallHole': '牆壁被炸出 {n} 格大洞！', 'log.wallCrack': '牆壁被炸裂了（再炸一次就破）', 'log.jam': '{name} 卡彈了！', 'log.kingDown': '殭屍王倒下了！',

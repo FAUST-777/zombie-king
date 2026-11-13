@@ -59,7 +59,7 @@
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true })); s.scale.set(1.6, 0.4, 1); s.renderOrder = 11; s.visible = false; return s;
   }
   function getStatusTex(k) {
-    if (!statusTex[k]) statusTex[k] = textTexture(Z.t('st.' + k), { color: k === 'jam' ? '#ff5050' : k === 'turn' ? '#7dff7d' : '#ffd34d', stroke: '#000', w: 256, h: 64, size: 44 });
+    if (!statusTex[k]) statusTex[k] = textTexture(Z.t('st.' + k), { color: k === 'jam' || k === 'bit' ? '#ff5050' : k === 'turn' ? '#7dff7d' : '#ffd34d', stroke: '#000', w: 256, h: 64, size: 44 });
     return statusTex[k];
   }
 
@@ -445,7 +445,7 @@
       m.bar.set(isZ ? a.hp / a.maxHp : a.resist / a.maxResist, top);
       if (!isZ) {
         m.bar.fg.material.color.setHex(a.resist / a.maxResist > 0.5 ? 0xffffff : 0xff8080);
-        const k = a.turning ? 'turn' : a.status;
+        const k = a.turning ? 'turn' : a.bitT > 0 ? 'bit' : a.status;
         m.st.visible = !!k;
         if (k) { m.st.material.map = getStatusTex(k); m.st.material.needsUpdate = true; m.st.position.set(a.x, top + 0.35, a.z); }
         if (a.turning) { const s = 1 - a.turning / Z.TURN_TIME; g.rotation.z = Math.sin(s * 30) * 0.15; }
