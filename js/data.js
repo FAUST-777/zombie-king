@@ -402,5 +402,6 @@ window.Z = window.Z || {};
   Z.SECRET = { '7777777': 99999 };  // 神秘模式：密碼 → 血肉
 
   Z.START = { flesh: 150, army: { walker: 10, runner: 3, tank: 1, bomber: 2, spitter: 1 }, king: 'brute' };
+  Z.REGEN = { sec: 180, cap: 20 }; // 第 8 輪：墓地自然復甦，每 sec 秒長 1 隻行屍（離線也算），軍團少於 cap 才會長
   Z.TIME_LIMIT = 300; // 每場進攻最多幾秒（關卡有 time 就用關卡的）
 })();

@@ -26,12 +26,34 @@
     return up;
   }
 
+  // ---------------- 墓地自然復甦（第 8 輪）----------------
+  const armyTotal = () => Object.values(S.army).reduce((a, b) => a + b, 0);
+  function regen() {
+    const now = Date.now(), ms = Z.REGEN.sec * 1000, tot = armyTotal();
+    if (!S.regenAt || tot >= Z.REGEN.cap) { S.regenAt = now; return 0; }
+    const n = Math.min(Z.REGEN.cap - tot, Math.floor((now - S.regenAt) / ms));
+    if (n <= 0) return 0;
+    S.army.walker = (S.army.walker || 0) + n;
+    S.regenAt = tot + n >= Z.REGEN.cap ? now : S.regenAt + n * ms;
+    save(); return n;
+  }
+  function regenText() {
+    if (armyTotal() >= Z.REGEN.cap) return '';
+    const left = Math.max(0, Math.ceil((S.regenAt + Z.REGEN.sec * 1000 - Date.now()) / 1000));
+    return t('top.regen', { t: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` });
+  }
+  function regenTick() {
+    const n = regen();
+    if (n) { toast(t('toast.regen', { n }), 'good'); topbar(); if (UI.screen === 'lair') { refreshLair(); renderPanel(); } else if (UI.screen === 'deploy') renderPanel(); return; }
+    const el = $('#regen'); if (el) el.textContent = regenText();
+  }
+
   // ---------------- 頂部 ----------------
   function topbar() {
     document.title = t('title');
     $('#brand').innerHTML = t('title') + (Z.settings.lang === 'en' ? '' : ' <small>ZOMBIE KING</small>')
       + (S.name ? `<button class="pname" data-donatebox title="${esc(t('set.support'))}">${esc(S.name)}</button>` : '');   // 第 7 輪：玩家名稱，點了開斗內
-    $('#res').innerHTML = `<span class="flesh">${t('top.flesh')} <b id="flesh">${S.flesh}</b></span><span>${t('top.army', { n: `<b id="armyCount">${Object.values(S.army).reduce((a, b) => a + b, 0)}</b>` })}</span>`;
+    $('#res').innerHTML = `<span class="flesh">${t('top.flesh')} <b id="flesh">${S.flesh}</b></span><span>${t('top.army', { n: `<b id="armyCount">${armyTotal()}</b>` })}</span><span id="regen" class="muted">${regenText()}</span>`;
     $('#btnLair').textContent = t('top.lair');
     $('#btnSet').textContent = '⚙ ' + t('top.settings');
     $('#btnLair').classList.toggle('on', UI.screen === 'lair');
@@ -591,6 +613,7 @@
   UI.debug = () => ({ S, B }); // 測試用
   function init() {
     S = load();
+    const off = regen();   // 離線期間墓地長出來的
     document.documentElement.lang = Z.settings.lang;
     const st = $('#splashTitle'); if (st) st.innerHTML = `<b>${t('title')}</b><small>ZOMBIE KING</small>`;
     R.init($('#view'), { click: onGround, hover: onHover, drop: onDrop });
@@ -602,6 +625,8 @@
     if (Z.BGM) Z.BGM.init();
     goLair();
     if (!S.name) askName(() => story(STORY, () => toast(t('toast.welcome', { name: S.name }), 'good'), 'story.title'));
+    if (off && S.name) toast(t('toast.regen', { n: off }), 'good');
+    setInterval(regenTick, 1000);
     requestAnimationFrame(frame);
   }
   init();

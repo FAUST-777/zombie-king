@@ -2,7 +2,7 @@
 window.Z = window.Z || {}; Z.I18N = Z.I18N || {};
 Z.I18N['en'] = {
   'title': 'Zombie King',
-  'top.flesh': 'Flesh', 'top.army': 'Horde {n}', 'top.lair': 'Lair', 'top.settings': 'Settings',
+  'top.flesh': 'Flesh', 'top.army': 'Horde {n}', 'top.regen': 'Grave +1 walker {t}', 'toast.regen': '{n} walker(s) crawled out of the graveyard!', 'top.lair': 'Lair', 'top.settings': 'Settings',
   'common.flesh': '{n} flesh', 'common.delete': 'Delete', 'common.close': 'Close', 'common.sep': ', ',
 
   'zt.walker.name': 'Walker', 'zt.walker.desc': 'The basic zombie: cheap and tough. Numbers are power.',
@@ -33,7 +33,7 @@ Z.I18N['en'] = {
   'tab.lair': 'Buildings', 'tab.army': 'Horde', 'tab.gacha': 'Summon', 'tab.king': 'King', 'tab.levels': 'Raid',
   'stat.hp': 'HP', 'stat.speed': 'Speed', 'stat.bite': 'Bite', 'stat.barrier': 'Smash', 'stat.range': 'Range', 'stat.spit': 'Infect', 'stat.blast': 'Blast', 'stat.blastR': 'Radius', 'stat.aura': 'Aura',
   'stat.perSec': '{v}/s', 'stat.oneHit': 'one hit',
-  'army.title': 'Zombie Horde', 'army.note': 'Raids draw troops from here. The dead never return; bitten humans join you as Walkers.',
+  'army.title': 'Zombie Horde', 'army.note': 'Raids draw troops from here. The dead never return; bitten humans join you as Walkers. While your horde is under 20, the graveyard raises 1 Walker every 3 minutes (even offline).',
   'gacha.title': 'Random Summon', 'gacha.note': 'Spend {c} flesh to absorb 1-3 random zombies (stronger ones are rarer).', 'gacha.btn': 'Summon! ({c} flesh)',
   'buy.title': 'Absorb with Flesh', 'buy.note': 'Pick a type, one at a time.', 'buy.have': 'Owned {n}',
   'lair.title': 'Lair Buildings', 'lair.note': 'That is the Zombie King\'s lair on the left. Click a plot (or the list below) to select it; empty plots must be built with flesh first.',

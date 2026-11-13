@@ -3,7 +3,7 @@
 window.Z = window.Z || {}; Z.I18N = Z.I18N || {};
 Z.I18N['zh-TW'] = {
   'title': '殭屍之王',
-  'top.flesh': '血肉', 'top.army': '軍團 {n} 隻', 'top.lair': '巢穴整備', 'top.settings': '設定',
+  'top.flesh': '血肉', 'top.army': '軍團 {n} 隻', 'top.regen': '墓地 +1 行屍 {t}', 'toast.regen': '墓地爬出了 {n} 隻行屍！', 'top.lair': '巢穴整備', 'top.settings': '設定',
   'common.flesh': '{n} 血肉', 'common.delete': '刪除', 'common.close': '關閉', 'common.sep': '、',
 
   // 殭屍
@@ -40,7 +40,7 @@ Z.I18N['zh-TW'] = {
   'tab.lair': '巢穴建設', 'tab.army': '殭屍軍團', 'tab.gacha': '召喚', 'tab.king': '殭屍王', 'tab.levels': '進攻據點',
   'stat.hp': 'HP', 'stat.speed': '速度', 'stat.bite': '咬', 'stat.barrier': '拆門', 'stat.range': '射程', 'stat.spit': '感染', 'stat.blast': '爆炸', 'stat.blastR': '範圍', 'stat.aura': '光環',
   'stat.perSec': '{v}/秒', 'stat.oneHit': '一擊',
-  'army.title': '殭屍軍團', 'army.note': '出征時從這裡派兵；死掉的回不來，被咬的人類會變成行屍加入。',
+  'army.title': '殭屍軍團', 'army.note': '出征時從這裡派兵；死掉的回不來，被咬的人類會變成行屍加入；軍團少於 20 隻時，墓地每 3 分鐘會爬出 1 隻行屍（離線也算）。',
   'gacha.title': '隨機召喚', 'gacha.note': '花 {c} 血肉，隨機吸收 1~3 隻殭屍（越強的越稀有）。', 'gacha.btn': '召喚！（{c} 血肉）',
   'buy.title': '消費血肉吸收', 'buy.note': '指定種類，一次 1 隻。', 'buy.have': '現有 {n}',
   'lair.title': '巢穴建設', 'lair.note': '左邊就是殭屍王的巢穴。點建地（或下面的清單）選設施；空地要先花血肉蓋起來。',
