@@ -369,6 +369,10 @@
       crown.add(box(0.4, 0.06, 0.36, 0xffd34d, 0, 1.53, 0));
       o.g.add(crown);
       const cape = box(0.6, 0.9, 0.05, 0x8a1c2b, 0, 0.75, -0.2); o.g.add(cape);
+      if (R.kingName) { // 第 7 輪：玩家取的名字浮在殭屍王頭上
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: textTexture(R.kingName, { w: 384, h: 96, size: 60, color: '#ffd34d', stroke: '#2a1030' }), transparent: true, depthTest: false }));
+        sp.scale.set(2.2, 0.55, 1); sp.position.y = 2.4; sp.renderOrder = 10; o.g.add(sp);
+      }
       o.g.scale.setScalar(1.35);
       if (z.king === 'toxic') o.P.head.material = mat(0x7ab86a);
       if (z.king === 'breaker') { // 破牆者：大鐵鎚、肩甲

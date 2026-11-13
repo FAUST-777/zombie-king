@@ -57,6 +57,8 @@ Z.I18N['en'] = {
   'dep.noWave': 'No groups yet.', 'dep.add': '+ Add group', 'dep.auto': 'Reset to default', 'dep.used': 'Sent: {s}',
   'dep.king': 'King: {name} (Lv{lv})', 'dep.kingPlace': 'Set spawn point', 'dep.kingDrag': 'Spawn: drag the "K" flag (or click here, then the map)',
   'dep.kingNote': 'During battle, click the ground to move the King.', 'dep.go': 'Attack!', 'dep.back': 'Back to lair',
+  'dep.dragTip': 'Tip: each squad has a colored flag on the map = its spawn point. Press and drag a flag to move it (on phones, hold the flag with your finger).', 'res.lost': 'Lost this raid',
+  'tut.deployTitle': 'Raid setup tutorial', 'tut.deploy1': 'Each zombie squad has a colored flag on the map; the squad spawns where its flag is.', 'tut.deploy2': 'Press and drag a flag to move it (on phones, hold it with your finger). Drag empty space to rotate, pinch to zoom.', 'tut.deploy3': 'Red tiles cannot be used. When ready, tap "Attack!" at the bottom right of the map.', 'tut.ok': 'Got it',
   'flag.king': 'K', 'flag.kingLabel': 'King',
 
   'bt.title': 'Raid: {lv}', 'bt.pause': 'Pause', 'bt.retreat': 'Retreat', 'bt.retreatSure': 'Really retreat?', 'bt.waves': 'Groups', 'bt.log': 'Battle log',

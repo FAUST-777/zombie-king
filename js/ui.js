@@ -165,6 +165,7 @@
         ${order.map(wp => { const W = Z.WEAPONS[wp], g = guns[wp]; return `<tr><td>${Z.wn(wp)}<small>${g[1] ? t('dep.floorSplit', { a: g[0], b: g[1] }) : ''}</small></td><td>×${g[0] + g[1]}</td><td>${Math.round(W.dmg * (lv.fire || 1))}${W.pellets > 1 ? '×' + W.pellets : ''}</td><td>${W.mag}</td><td>${W.reload}s</td><td>${Math.round(W.acc * 100)}%</td><td>${(W.jam * 100).toFixed(1)}%</td><td>${W.range}</td></tr>`; }).join('')}</table></div>
         <p class="muted">${t('dep.bldNote', { civ: lv.civ, guns: Z.levelGuns(lv).length, time: lv.time })}</p></section>
       <section class="card"><h3>${t('dep.waves')}</h3><p class="muted">${t('dep.wavesNote')}</p>
+        <p class="tip">${t('dep.dragTip')}</p>
         ${waves || `<p class="muted">${t('dep.noWave')}</p>`}
         <div class="brow"><button data-wadd>${t('dep.add')}</button><button data-wauto>${t('dep.auto')}</button></div>
         <p class="muted small">${t('dep.used', { s: totalUsed })}</p></section>
@@ -214,6 +215,8 @@
     if (p.waves.some(v => v.count > 0 && v.gx == null)) { toast(t('toast.needPos'), 'bad'); return; }
     // 出征的殭屍先從軍團扣掉
     valid.forEach(v => { S.army[v.type] -= v.count; });
+    UI.sent = {}; valid.forEach(v => { UI.sent[v.type] = (UI.sent[v.type] || 0) + v.count; });   // 結算算損失用
+    R.kingName = S.name || '';
     S.stats.raids++;
     save();
     B = Bt.start(S, UI.level, p);
@@ -222,6 +225,7 @@
     R.maxDist = Math.max(70, B.w.W * 1.5);
     Object.assign(R.cam, { pitch: 0.92, dist: Math.round(B.w.W * 0.85), tx: 0, tz: 1.5 });
     $('#hud').hidden = false; hint(t('hint.battle'));
+    window.scrollTo({ top: 0, behavior: 'smooth' });   // 手機：按下進攻後回到上面看戰場
     renderPanel();
   }
   function showResult() {
@@ -234,10 +238,12 @@
     if (r.win) { S.stats.wins++; if (UI.level + 1 >= S.unlocked && S.unlocked < Z.LEVELS.length) S.unlocked = UI.level + 2; }
     save();
     const surv = Object.entries(r.survivors).map(([k, n]) => `${Z.zn(k)}×${n}`).join(t('common.sep')) || t('res.none');
+    const lostList = Object.entries(UI.sent || {}).map(([k, n]) => [k, n - (r.survivors[k] || 0)]).filter(([, n]) => n > 0);
+    const lost = lostList.map(([k, n]) => `${Z.zn(k)}×${n}`).join(t('common.sep')) || t('res.none');
     $('#modalBody').innerHTML = `<h2 class="${r.win ? 'win' : 'lose'}">${t(r.win ? 'res.win' : 'res.lose')}</h2>
       <p class="muted">${r.win ? t('res.winNote') : t(r.why)}・${t('res.time', { s: Math.floor(r.time) })}</p>
       <div class="sum"><span>${t('res.conv')}</span><b>${t('res.people', { n: r.conv })}</b><span>${t('res.flesh')}</span><b class="good">+${r.flesh}</b>
-        <span>${t('res.surv')}</span><b>${surv}</b><span>${t('res.newWalker')}</span><b>${t('res.newWalkerN', { n: r.convAlive })}</b>${hatch ? `<span>${Z.ln('hatchery')}</span><b>${t('res.hatch', { n: hatch })}</b>` : ''}
+        <span>${t('res.surv')}</span><b>${surv}</b><span>${t('res.lost')}</span><b class="${lostList.length ? 'bad' : ''}">${lost}</b><span>${t('res.newWalker')}</span><b>${t('res.newWalkerN', { n: r.convAlive })}</b>${hatch ? `<span>${Z.ln('hatchery')}</span><b>${t('res.hatch', { n: hatch })}</b>` : ''}
         ${r.kingWent ? `<span>${t('res.kingXp')}</span><b class="good">+${r.kingXp} XP${up ? `　${t('res.kingUp', { lv: S.kingLv })}` : ''}</b>` : ''}</div>
       ${r.win && UI.level + 1 < Z.LEVELS.length ? `<p class="good">${t('res.unlock', { lv: Z.lvn(UI.level + 1) })}</p>` : ''}
       ${r.ending ? `<button class="primary big" data-ending>📖 ${t('res.ending')}</button>` : ''}
@@ -405,12 +411,18 @@
     R.setMarkers(plan(), null);
     R.maxDist = Math.max(70, w.W * 1.5);
     Object.assign(R.cam, { yaw: 0.65, pitch: 1.05, dist: Math.round(w.W * 1.1), tx: 0, tz: 1.5 });
+    if (!S.tutDeploy) { // 第一次進整備畫面：教學一次
+      S.tutDeploy = true; save();
+      setTimeout(() => modal(`<h2>${t('tut.deployTitle')}</h2><ol class="tut"><li>${t('tut.deploy1')}</li><li>${t('tut.deploy2')}</li><li>${t('tut.deploy3')}</li></ol>
+        <button class="primary big" data-tutok>${t('tut.ok')}</button>`), 300);
+    }
     $('#hud').hidden = true; hint(t('hint.deploy'));
     renderPanel();
   }
   function renderPanel() {
     $('#side').innerHTML = UI.screen === 'lair' ? lairPanel() : UI.screen === 'deploy' ? deployPanel() : battlePanel();
     topbar();
+    $('#goBtn').hidden = UI.screen !== 'deploy'; $('#goBtn').textContent = t('dep.go');
     if (UI.screen === 'deploy') R.setMarkers(plan(), UI.placing);
     updBattle();
   }
@@ -489,6 +501,7 @@
     if ('wauto' in d) { S.plans[UI.level] = defaultPlan(UI.level); UI.placing = null; save(); renderPanel(); return; }
     if ('kplace' in d) { UI.placing = UI.placing === 'king' ? null : 'king'; renderPanel(); return; }
     if ('go' in d) { startBattle(); return; }
+    if ('tutok' in d) { closeModal(); return; }
     // 戰鬥
     if (d.bspeed) { UI.speed = +d.bspeed; UI.paused = false; updBattle(); return; }
     if ('bpause' in d) { UI.paused = !UI.paused; updBattle(); return; }
