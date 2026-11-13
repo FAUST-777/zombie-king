@@ -29,7 +29,8 @@
   // ---------------- 頂部 ----------------
   function topbar() {
     document.title = t('title');
-    $('#brand').innerHTML = t('title') + (Z.settings.lang === 'en' ? '' : ' <small>ZOMBIE KING</small>');
+    $('#brand').innerHTML = t('title') + (Z.settings.lang === 'en' ? '' : ' <small>ZOMBIE KING</small>')
+      + (S.name ? `<button class="pname" data-donatebox title="${esc(t('set.support'))}">${esc(S.name)}</button>` : '');   // 第 7 輪：玩家名稱，點了開斗內
     $('#res').innerHTML = `<span class="flesh">${t('top.flesh')} <b id="flesh">${S.flesh}</b></span><span>${t('top.army', { n: `<b id="armyCount">${Object.values(S.army).reduce((a, b) => a + b, 0)}</b>` })}</span>`;
     $('#btnLair').textContent = t('top.lair');
     $('#btnSet').textContent = '⚙ ' + t('top.settings');
@@ -275,7 +276,7 @@
     const n = cleanName(($('#nameInput') || {}).value), err = $('#nameErr');
     if (!n) { err.textContent = t('name.empty'); return; }
     if (nameWidth(n) > NAME_MAX) { err.textContent = t('name.tooLong'); return; }
-    S.name = n; save();
+    S.name = n; save(); topbar();
     const done = UI.nameDone; UI.nameDone = null; if (done) done();
   }
   // 劇情：一頁一段，可以跳過
@@ -429,6 +430,12 @@
 
   // ---------------- 事件 ----------------
   function onClick(e) {
+    if (e.target.closest('[data-donatebox]') && Z.DONATE_URL) {
+      modal(`<h2>${t('set.support')}</h2><p>${t('set.supportNote')}</p>
+        <div class="brow"><a class="donate" href="${Z.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('set.donate')}</a><button data-closem>${t('common.close')}</button></div>`);
+      return;
+    }
+    if (e.target.closest('[data-closem]')) { closeModal(); return; }
     const sb = e.target.closest('[data-selb]');
     if (sb && !e.target.closest('button')) { selectBuilding(sb.dataset.selb, false); return; }
     if (e.target.id === 'modal') { if (!UI.modalLock && (!B || !B.result || UI.screen !== 'battle')) closeModal(); return; }
