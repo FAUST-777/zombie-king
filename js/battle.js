@@ -29,12 +29,12 @@
     const s = Z.zStats(type, B.mods), T = Z.ZTYPES[type];
     return {
       id: uid++, type, l, x, z, hp: s.hp, maxHp: s.hp, speed: s.speed * Z.rnd(0.92, 1.08), bite: s.bite, barrier: s.barrier,
-      range: s.range, spit: s.spit, spitCd: T.spitCd || 0, blast: s.blast, blastR: s.blastR, cd: Z.rnd(0, 1), face: 0, anim: Z.rnd(0, 6), state: 'move', converted,
+      range: s.range, spit: s.spit, spitCd: T.spitCd || 0, blast: s.blast, blastR: s.blastR, cd: Z.rnd(0, 1), face: 0, anim: Z.rnd(0, 6), state: 'move', converted, r: Z.BODY_R * T.scale,
     };
   }
   function makeKing(B, cls, l, x, z) {
     const s = Z.kingStats(cls, B.mods);
-    return { id: uid++, type: 'king', king: cls, isKing: true, l, x, z, hp: s.hp, maxHp: s.hp, speed: s.speed, bite: s.bite, barrier: s.barrier, range: s.range, spit: s.spit, spitCd: s.spitCd, aura: s.aura, cd: 0, face: 0, anim: 0, state: 'move' };
+    return { id: uid++, type: 'king', king: cls, isKing: true, l, x, z, hp: s.hp, maxHp: s.hp, speed: s.speed, bite: s.bite, barrier: s.barrier, range: s.range, spit: s.spit, spitCd: s.spitCd, aura: s.aura, cd: 0, face: 0, anim: 0, state: 'move', r: 0.3 };
   }
   const log = (B, text, kind) => { B.log.unshift({ t: B.t, text, kind: kind || '' }); if (B.log.length > 60) B.log.pop(); };
   const fx = (B, e) => B.fx.push(e);
@@ -43,21 +43,21 @@
   Bt.start = function (save, levelIdx, plan) {
     const lv = Z.LEVELS[levelIdx], w = Z.buildWorld(lv);
     const B = {
-      lv, levelIdx, w, mods: Z.mods(save), t: 0, zombies: [], humans: [], proj: [], fx: [], log: [],
+      lv, levelIdx, w, mods: Z.mods(save), wallBonus: save.lair.bombshop || 0, t: 0, zombies: [], humans: [], proj: [], fx: [], log: [],
       waves: plan.waves.map((v, i) => Object.assign({ spawned: false, n: i + 1 }, v)).filter(v => v.count > 0 && v.gx != null),
       kingPlan: plan.king && plan.king.on && plan.king.gx != null ? Object.assign({ spawned: false }, plan.king) : null,
       kingCls: save.king, conv: 0, killed: {}, used: {}, fields: {}, fieldT: 0, result: null, kingOrder: null,
     };
     lv.gunners.forEach(([wp, post], n) => {
       const [l, x, z] = Z.POSTS[post], p = Z.cellToWorld(l, x, z), W = Z.WEAPONS[wp];
-      B.humans.push({ id: uid++, kind: 'gunner', name: `${W.name}手 ${n + 1}`, weapon: wp, l, x: p.x, z: p.z, resist: Z.HUMAN_RESIST.gunner * (lv.armor || 1), maxResist: Z.HUMAN_RESIST.gunner * (lv.armor || 1), mag: W.mag, cd: Z.rnd(0, 0.6), reload: 0, jam: 0, face: 0, anim: 0 });
+      B.humans.push({ r: 0.22, id: uid++, kind: 'gunner', name: `${W.name}手 ${n + 1}`, weapon: wp, l, x: p.x, z: p.z, resist: Z.HUMAN_RESIST.gunner * (lv.armor || 1), maxResist: Z.HUMAN_RESIST.gunner * (lv.armor || 1), mag: W.mag, cd: Z.rnd(0, 0.6), reload: 0, jam: 0, face: 0, anim: 0 });
     });
     const used = new Set(Object.values(Z.POSTS).map(p => p.join(',')));
     const free = [];
     for (let z = Z.BLD.z0 + 1; z < Z.BLD.z1; z++) for (let x = Z.BLD.x0 + 1; x < Z.BLD.x1; x++) if (Z.standable(w, 0, x, z) && !used.has(`0,${x},${z}`)) free.push([x, z]);
     for (let i = 0; i < lv.civ; i++) {
       const [x, z] = free.splice(Math.floor(Math.random() * free.length), 1)[0], p = Z.cellToWorld(0, x, z);
-      B.humans.push({ id: uid++, kind: 'civ', name: '店員／客人', l: 0, x: p.x, z: p.z, resist: Z.HUMAN_RESIST.civ, maxResist: Z.HUMAN_RESIST.civ, face: Z.rnd(0, 6), anim: 0, think: 0, tx: p.x, tz: p.z });
+      B.humans.push({ r: 0.22, id: uid++, kind: 'civ', name: '店員／客人', l: 0, x: p.x, z: p.z, resist: Z.HUMAN_RESIST.civ, maxResist: Z.HUMAN_RESIST.civ, face: Z.rnd(0, 6), anim: 0, think: 0, tx: p.x, tz: p.z });
     }
     B.totalHumans = B.humans.length;
     log(B, `進攻 ${lv.name}！`, 'big');
@@ -69,9 +69,12 @@
   function refreshFields(B) {
     const w = B.w, alive = B.humans.filter(h => !h.turning);
     B.fields.human = Z.field(w, alive.map(h => { const c = cellOf(h); return Z.idx(c.l, c.x, c.z); }));
-    const intact = kind => w.barriers.filter(b => b.kind === kind && b.hp > 0);
-    const tgt = intact('door').length ? intact('door') : intact('window');
-    B.fields.door = tgt.length ? Z.field(w, [].concat(...tgt.map(b => b.cells.map(([x, z]) => Z.idx(0, x, z))))) : null;
+    // 爆破屍目標：門（最好炸）＞窗＞炸過一次的牆（補第二炸）＞完好的牆（要兩隻）
+    // 門窗都破了就不炸牆，直接衝去人群自爆
+    const src = [];
+    w.barriers.forEach(b => { if (b.hp > 0) b.cells.forEach(([x, z]) => src.push([Z.idx(0, x, z), b.kind === 'door' ? 0 : 3])); });
+    if (src.length) w.walls.forEach(([x, z]) => { if (w.k[0][z * Z.W + x] === Z.K.WALL) src.push([Z.idx(0, x, z), w.wallHit[z * Z.W + x] ? 0 : 9]); });
+    B.fields.door = src.length ? Z.field(w, src) : null;
     if (B.kingOrder) B.fields.king = Z.field(w, [Z.idx(B.kingOrder.l, B.kingOrder.x, B.kingOrder.z)]);
   }
   Bt.orderKing = function (B, wx, wz) {
@@ -122,11 +125,29 @@
   function explode(B, z) {
     const R = z.blastR;
     fx(B, { kind: 'boom', x: z.x, y: z.l * Z.FLOOR_H, z: z.z, r: R, t: 0 });
-    B.w.barriers.forEach(b => {
-      if (b.hp <= 0) return;
-      const hit = b.cells.some(([cx, cz]) => { const p = Z.cellToWorld(0, cx, cz); return Math.hypot(p.x - z.x, p.z - z.z) <= R + 0.5; });
-      if (hit) { b.hp -= z.blast; if (b.hp <= 0) breakBarrier(B, b, '爆破屍'); }
-    });
+    const w = B.w;
+    if (z.l === 0) {
+      // 門窗：在爆炸範圍內一炸就開
+      w.barriers.forEach(b => {
+        if (b.hp <= 0) return;
+        const hit = b.cells.some(([cx, cz]) => { const p = Z.cellToWorld(0, cx, cz); return Math.hypot(p.x - z.x, p.z - z.z) <= R + 0.5; });
+        if (hit) breakBarrier(B, b, '爆破屍');
+      });
+      // 牆壁：貼著炸才有用，要炸兩次才破
+      const wr = Z.WALL_BLAST_R + 0.15 * (B.wallBonus || 0);
+      let cracked = 0, broke = 0;
+      w.walls.forEach(([cx, cz]) => {
+        const i = cz * Z.W + cx;
+        if (w.k[0][i] !== Z.K.WALL) return;
+        const p = Z.cellToWorld(0, cx, cz);
+        if (Math.hypot(p.x - z.x, p.z - z.z) > wr) return;
+        w.wallHit[i]++;
+        if (w.wallHit[i] >= Z.WALL_HITS) { w.k[0][i] = Z.K.FLOOR; w.rubble[i] = 1; broke++; fx(B, { kind: 'wall', x: cx, z: cz, broken: true, t: 0 }); }
+        else { cracked++; fx(B, { kind: 'wall', x: cx, z: cz, broken: false, t: 0 }); }
+      });
+      if (broke) { log(B, `牆壁被炸出 ${broke} 格大洞！`, 'big'); B.fieldT = 0; }
+      else if (cracked) log(B, `牆壁被炸裂了（再炸一次就破）`);
+    }
     B.humans.forEach(h => { if (dist3(h, z) <= R) hurtHuman(B, h, 70); });
     z.hp = 0; z.dead = 'used';
     B.used[z.type] = (B.used[z.type] || 0) + 1;
@@ -140,6 +161,7 @@
     if (king && king !== z && Math.hypot(king.x - z.x, king.z - z.z) <= king.aura) { mul = 1.3; z.hp = Math.min(z.maxHp, z.hp + z.maxHp * 0.02 * dt); }
     // 1. 咬：同樓層、貼身
     const h = nearestHuman(B, z, z.isKing ? 1.15 : 0.95, true);
+    if (h && z.type === 'bomber') { explode(B, z); return; }
     if (h && (h.biters < 2 || z.isKing)) {
       h.biters++;
       z.state = 'bite'; z.face = Math.atan2(h.x - z.x, h.z - z.z);
@@ -174,7 +196,7 @@
     const n = Z.nextStep(w, field, c.l, c.x, c.z);
     if (n < 0) {
       if (z.isKing && B.kingOrder) { B.kingOrder = null; }
-      if (z.type === 'bomber' && field === B.fields.door) { explode(B, z); return; }
+      if (z.type === 'bomber' && field === B.fields.door) { bomberApproach(B, z, field, c, dt); return; }
       z.state = 'idle'; return;
     }
     const t = Z.unIdx(n);
@@ -200,13 +222,38 @@
     dx /= d; dz /= d;
     z.state = 'move';
     z.face = Math.atan2(dx, dz);
-    const sp = z.speed * dt;
+    // 爬破窗（要翻過窗台）比較慢
+    const cb = w.bar[0][c.z * Z.W + c.x];
+    const sp = z.speed * dt * (c.l === 0 && cb >= 0 && w.barriers[cb].kind === 'window' ? Z.CLIMB : 1);
     tryMove(B, z, dx * sp, dz * sp);
   }
+  // 爆破屍到了目標旁邊：再往門／牆貼近一點才引爆（擋住就直接炸）
+  function bomberApproach(B, z, field, c, dt) {
+    let best = null, bd = Infinity;
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+      if (!dx && !dz) continue;
+      const x = c.x + dx, zz = c.z + dz;
+      if (!Z.inMap(x, zz)) continue;
+      const v = field[Z.idx(c.l, x, zz)];
+      if (v < bd) { bd = v; best = { x, z: zz }; }
+    }
+    if (best) {
+      const p = Z.cellToWorld(c.l, best.x, best.z), dx = p.x - z.x, dz = p.z - z.z, d = Math.hypot(dx, dz);
+      if (d > 0.95) {
+        const ox = z.x, oz = z.z, sp = z.speed * dt;
+        z.state = 'move'; z.face = Math.atan2(dx, dz);
+        tryMove(B, z, dx / d * sp, dz / d * sp);
+        if (Math.hypot(z.x - ox, z.z - oz) > sp * 0.3) return;
+      }
+    }
+    explode(B, z);
+  }
+  // 移動：身體有半徑，不能壓進牆裡（只檢查前進那一側，所以往外走永遠不會卡住）
   function tryMove(B, a, mx, mz) {
-    const ok = (x, zz) => { const c = Z.worldToCell(x, zz); return Z.standable(B.w, a.l, c.x, c.z); };
-    if (ok(a.x + mx, a.z)) a.x += mx;
-    if (ok(a.x, a.z + mz)) a.z += mz;
+    const r = a.r || 0.22, side = r * 0.7;
+    const free = (x, zz) => { const c = Z.worldToCell(x, zz); return Z.standable(B.w, a.l, c.x, c.z); };
+    if (mx) { const nx = a.x + mx, ex = nx + Math.sign(mx) * r; if (free(nx, a.z) && free(ex, a.z - side) && free(ex, a.z + side)) a.x = nx; }
+    if (mz) { const nz = a.z + mz, ez = nz + Math.sign(mz) * r; if (free(a.x, nz) && free(a.x - side, ez) && free(a.x + side, ez)) a.z = nz; }
   }
   // 互相推開，避免全部疊在一起
   function separate(B) {

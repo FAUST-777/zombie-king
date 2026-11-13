@@ -62,7 +62,13 @@
     set(1, 17, 20, FLOOR); set(1, 18, 20, FLOOR);            // 陽台門（開著）
     for (let x = 14; x <= 21; x++) set(1, x, 21, FLOOR);      // 陽台
     const links = [[idx(...STAIRS.a), idx(...STAIRS.b)]];
-    return { k, bar, barriers, links };
+    // 可以被炸開的外牆（一樓、不含四個牆角）：wallHit 記錄被炸幾次
+    const walls = [];
+    for (let z = B.z0; z <= B.z1; z++) for (let x = B.x0; x <= B.x1; x++) {
+      const corner = (x === B.x0 || x === B.x1) && (z === B.z0 || z === B.z1);
+      if (!corner && k[0][z * W + x] === WALL) walls.push([x, z]);
+    }
+    return { k, bar, barriers, links, walls, wallHit: new Uint8Array(W * W), rubble: new Uint8Array(W * W) };
   };
 
   const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -88,13 +94,13 @@
     return b.kind === 'window' ? 6 + b.hp / 30 : 4 + b.hp / 45;
   }
 
-  // Dijkstra 距離場：sources = 節點 index 陣列；回傳 Float32Array
+  // Dijkstra 距離場：sources = 節點 index（或 [index, 起始成本]）陣列；回傳 Float32Array
   Z.field = function (w, sources) {
     const N = 2 * W * W, dist = new Float32Array(N).fill(Infinity);
     const heap = []; // [d, i]
     const push = (d, i) => { heap.push([d, i]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
-    sources.forEach(i => { if (dist[i] > 0) { dist[i] = 0; push(0, i); } });
+    sources.forEach(s => { const i = Array.isArray(s) ? s[0] : s, d0 = Array.isArray(s) ? s[1] : 0; if (dist[i] > d0) { dist[i] = d0; push(d0, i); } });
     while (heap.length) {
       const [d, i] = pop();
       if (d > dist[i]) continue;

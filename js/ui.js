@@ -3,7 +3,7 @@
   const Z = window.Z, R = Z.R, Bt = Z.battle;
   const $ = s => document.querySelector(s);
   const SAVE_KEY = 'zombie-king-save-v1';
-  const UI = Z.UI = { screen: 'lair', tab: 'army', level: 0, placing: null, speed: 1, paused: false };
+  const UI = Z.UI = { screen: 'lair', tab: 'lair', sel: null, level: 0, placing: null, speed: 1, paused: false };
   let S = null, B = null, toastT = null, panelT = 0;
 
   // ---------------- 存檔 ----------------
@@ -24,7 +24,7 @@
   }
 
   // ---------------- 巢穴整備 ----------------
-  const TABS = [['army', '殭屍軍團'], ['gacha', '召喚'], ['lair', '巢穴建設'], ['king', '殭屍王'], ['levels', '進攻據點']];
+  const TABS = [['lair', '巢穴建設'], ['army', '殭屍軍團'], ['gacha', '召喚'], ['king', '殭屍王'], ['levels', '進攻據點']];
   function lairPanel() {
     const tabs = `<nav class="tabs">${TABS.map(([k, n]) => `<button data-tab="${k}" class="${UI.tab === k ? 'on' : ''}">${n}</button>`).join('')}</nav>`;
     return tabs + ({ army: armyTab, gacha: gachaTab, lair: lairTab, king: kingTab, levels: levelsTab }[UI.tab])();
@@ -46,13 +46,26 @@
         ${Z.ZORDER.map(t => `<div class="buy"><b>${Z.ZTYPES[t].name}</b><span class="muted">現有 ${S.army[t] || 0}</span><button data-buy="${t}" ${S.flesh < Z.ZTYPES[t].cost ? 'disabled' : ''}>${Z.ZTYPES[t].cost} 血肉</button></div>`).join('')}</section>`;
   }
   function lairTab() {
-    return `<section class="card"><h3>巢穴建設</h3><p class="muted">蓋設施永久強化殭屍。</p>
-      ${Object.keys(Z.LAIR).map(k => {
+    return `<section class="card"><h3>巢穴建設</h3><p class="muted">左邊就是殭屍王的巢穴。點建地（或下面的清單）選設施；空地要先花血肉蓋起來。</p>
+      ${Z.LAIR_ORDER.map(k => {
         const L = Z.LAIR[k], lv = S.lair[k] || 0, max = lv >= L.max, cost = Z.lairCost(k, lv);
-        return `<div class="bld"><div><b>${L.name}</b> <span class="lv">Lv${lv}/${L.max}</span><p class="muted">${L.desc}</p>
-          <div class="pips">${Array.from({ length: L.max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div></div>
-          <button data-build="${k}" ${max || S.flesh < cost ? 'disabled' : ''}>${max ? '已滿級' : `升級 ${cost}`}</button></div>`;
+        return `<div class="bld ${UI.sel === k ? 'sel' : ''}" data-selb="${k}" id="bld-${k}"><div><b>${L.name}</b> <span class="lv">${lv ? `Lv${lv}/${L.max}` : '空地'}</span><p class="muted">${L.desc}</p>
+          <div class="pips">${Array.from({ length: L.max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div>
+          ${k === 'jobcenter' ? jobBox(lv) : ''}</div>
+          <button data-build="${k}" ${max || S.flesh < cost ? 'disabled' : ''}>${max ? '已滿級' : lv ? `升級 ${cost}` : `建設 ${cost}`}</button></div>`;
       }).join('')}</section>`;
+  }
+  // 職訓局：行屍轉職
+  function jobBox(lv) {
+    if (!lv) return '<p class="muted small">蓋好後可以把行屍送去轉職。</p>';
+    const w = S.army.walker || 0;
+    return `<div class="jobs"><p class="small">待轉職的行屍：<b>${w}</b> 隻</p>${Object.keys(Z.JOBS).map(t => {
+      const need = Z.JOBS[t], fee = Z.jobFee(t, lv), T = Z.ZTYPES[t];
+      if (lv < need) return `<div class="job lock"><span>行屍 → ${T.name}</span><span class="muted">職訓局 Lv${need} 解鎖</span></div>`;
+      return `<div class="job"><span>行屍 → <b>${T.name}</b></span><span class="muted">學費 ${fee}</span>
+        <button class="sm" data-job="${t}" data-n="1" ${w < 1 || S.flesh < fee ? 'disabled' : ''}>×1</button>
+        <button class="sm" data-job="${t}" data-n="5" ${w < 5 || S.flesh < fee * 5 ? 'disabled' : ''}>×5</button></div>`;
+    }).join('')}</div>`;
   }
   function kingTab() {
     const m = mods();
@@ -105,7 +118,7 @@
           <button class="sm" data-wdel="${i}">刪除</button></div>
         <div class="wrow"><span>數量</span><button class="sm" data-wcnt="${i}" data-d="-1">－</button><b class="num">${v.count}</b><button class="sm" data-wcnt="${i}" data-d="1" ${v.count >= avail ? 'disabled' : ''}>＋</button><span class="muted">／${avail}</span>
           <span>出發</span><select data-wdelay="${i}">${delays.map(d => `<option value="${d}" ${d === v.delay ? 'selected' : ''}>${d} 秒</option>`).join('')}</select></div>
-        <button class="place ${UI.placing === i ? 'on' : ''}" data-wplace="${i}">${UI.placing === i ? '請點地圖上的綠色區域…' : v.gx == null ? '點我，再點地圖設定出生位置' : '重新設定位置'}</button></div>`;
+        <button class="place ${UI.placing === i ? 'on' : ''}" data-wplace="${i}">${UI.placing === i ? '請點地圖上的綠色區域…' : v.gx == null ? '點我，再點地圖設定出生位置' : `出生位置：拖曳地圖上的 ${i + 1} 號旗子（或點這裡再點地圖）`}</button></div>`;
     }).join('');
     const k = p.king, K = Z.KINGS[S.king];
     const totalUsed = Z.ZORDER.map(t => `${Z.ZTYPES[t].name} ${usedOf(p, t, -1)}/${S.army[t] || 0}`).join('・');
@@ -113,14 +126,14 @@
         <table class="guns"><tr><th>槍械</th><th>傷害</th><th>彈夾</th><th>換彈</th><th>命中</th><th>卡彈</th><th>射程</th></tr>
         ${lv.gunners.map(([wp, post]) => { const W = Z.WEAPONS[wp]; return `<tr><td>${W.name}<small>${post.startsWith('balc') ? '陽台' : post === 'up1' ? '二樓' : '一樓'}</small></td><td>${W.dmg}${W.pellets > 1 ? '×' + W.pellets : ''}</td><td>${W.mag}</td><td>${W.reload}s</td><td>${Math.round(W.acc * 100)}%</td><td>${(W.jam * 100).toFixed(1)}%</td><td>${W.range}</td></tr>`; }).join('')}</table>
         <p class="muted">平民 ${lv.civ} 人｜大門、後門、6 扇窗、二樓陽台。窗戶擋路但擋不住視線，噴吐屍可以隔窗感染。</p></section>
-      <section class="card"><h3>進攻波次</h3><p class="muted">每一波：種類、數量、出發時間、出生位置（角度）。紅色虛線內太靠近建築，不能出生。</p>
+      <section class="card"><h3>進攻波次</h3><p class="muted">每一波：種類、數量、出發時間、出生位置（角度）。<b>直接拖曳地圖上的旗子</b>就能換位置；紅色虛線內太靠近建築，不能出生。</p>
         ${waves || '<p class="muted">還沒有波次。</p>'}
         <div class="brow"><button data-wadd>＋ 新增一波</button><button data-wauto>預設戰術</button></div>
         <p class="muted small">已派出：${totalUsed}</p></section>
       <section class="card"><h3>殭屍王：${K.name}</h3>
         <div class="wrow"><label><input type="checkbox" data-kon ${k.on ? 'checked' : ''}> 一起出征</label>
           <span>出發</span><select data-kdelay>${delays.map(d => `<option value="${d}" ${d === k.delay ? 'selected' : ''}>${d} 秒</option>`).join('')}</select></div>
-        <button class="place ${UI.placing === 'king' ? 'on' : ''}" data-kplace ${k.on ? '' : 'disabled'}>${UI.placing === 'king' ? '請點地圖上的綠色區域…' : k.gx == null ? '設定出生位置' : '重新設定位置'}</button>
+        <button class="place ${UI.placing === 'king' ? 'on' : ''}" data-kplace ${k.on ? '' : 'disabled'}>${UI.placing === 'king' ? '請點地圖上的綠色區域…' : k.gx == null ? '設定出生位置' : '出生位置：拖曳「王」字旗（或點這裡再點地圖）'}</button>
         <p class="muted">戰鬥中點地面，就能指揮殭屍王走過去。</p></section>
       <section class="card"><button class="primary big" data-go>開始進攻！</button><button class="big2" data-screen="lair">返回巢穴</button></section>`;
   }
@@ -167,10 +180,10 @@
     S.stats.raids++;
     save();
     B = Bt.start(S, UI.level, p);
-    UI.screen = 'battle'; UI.placing = null; UI.paused = false;
+    UI.screen = 'battle'; UI.placing = null; UI.paused = false; R.dragOn = false;
     R.clearUnits(); R.clearMarkers(); R.buildLevel(B.w);
     Object.assign(R.cam, { pitch: 0.92, dist: 30 });
-    $('#hud').hidden = false; $('#hint').hidden = false;
+    $('#hud').hidden = false; hint('拖曳旋轉・右鍵／Shift 拖曳平移・滾輪縮放・點地面指揮殭屍王');
     renderPanel();
   }
   function showResult() {
@@ -193,19 +206,22 @@
 
   // ---------------- 畫面切換 ----------------
   function goLair() {
-    UI.screen = 'lair'; UI.placing = null; B = null;
+    UI.screen = 'lair'; UI.placing = null; B = null; R.dragOn = false;
     R.clearUnits(); R.clearMarkers(); R.showOrder(null);
-    R.buildLevel(Z.buildWorld(Z.LEVELS[Math.min(S.unlocked - 1, Z.LEVELS.length - 1)]));
-    $('#hud').hidden = true; $('#hint').hidden = true;
+    R.buildLair(S, UI.sel);
+    Object.assign(R.cam, { pitch: 0.82, dist: 38, tx: 0, tz: 0 });
+    $('#hud').hidden = true; hint('拖曳旋轉・滾輪縮放・點建地選設施');
     renderPanel();
   }
+  const refreshLair = () => { if (UI.screen === 'lair') R.buildLair(S, UI.sel); };
+  function hint(text) { const el = $('#hint'); el.textContent = text || ''; el.hidden = !text; }
   function goDeploy(i) {
-    UI.level = i; UI.screen = 'deploy'; UI.placing = null; B = null;
+    UI.level = i; UI.screen = 'deploy'; UI.placing = null; B = null; R.dragOn = true;
     R.clearUnits(); R.showOrder(null);
     R.buildLevel(Z.buildWorld(Z.LEVELS[i]), { deploy: true });
     R.setMarkers(plan(), null);
     Object.assign(R.cam, { yaw: 0.65, pitch: 1.05, dist: 40, tx: 0, tz: 1.5 });
-    $('#hud').hidden = true; $('#hint').hidden = true;
+    $('#hud').hidden = true; hint('按住旗子拖曳＝移動出生位置・拖曳空白處旋轉・滾輪縮放');
     renderPanel();
   }
   function renderPanel() {
@@ -217,6 +233,8 @@
 
   // ---------------- 事件 ----------------
   function onClick(e) {
+    const sb = e.target.closest('[data-selb]');
+    if (sb && !e.target.closest('button')) { selectBuilding(sb.dataset.selb, false); return; }
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     const d = b.dataset;
     if (d.screen) { $('#modal').hidden = true; if (d.screen === 'lair') goLair(); return; }
@@ -230,11 +248,16 @@
         for (const k of Z.ZORDER) { r -= Z.ZTYPES[k].weight; if (r < 0) { t = k; break; } }
         S.army[t] = (S.army[t] || 0) + 1; got.push(Z.ZTYPES[t].name);
       }
-      toast('召喚到：' + got.join('、'), 'good'); save(); renderPanel(); return;
+      toast('召喚到：' + got.join('、'), 'good'); save(); refreshLair(); renderPanel(); return;
     }
-    if (d.buy) { const c = Z.ZTYPES[d.buy].cost; if (S.flesh >= c) { S.flesh -= c; S.army[d.buy] = (S.army[d.buy] || 0) + 1; toast(`吸收了 1 隻${Z.ZTYPES[d.buy].name}`, 'good'); save(); renderPanel(); } return; }
-    if (d.build) { const lv = S.lair[d.build] || 0, c = Z.lairCost(d.build, lv); if (S.flesh >= c && lv < Z.LAIR[d.build].max) { S.flesh -= c; S.lair[d.build] = lv + 1; toast(`${Z.LAIR[d.build].name} 升到 Lv${lv + 1}`, 'good'); save(); renderPanel(); } return; }
-    if (d.king) { S.king = d.king; save(); renderPanel(); return; }
+    if (d.buy) { const c = Z.ZTYPES[d.buy].cost; if (S.flesh >= c) { S.flesh -= c; S.army[d.buy] = (S.army[d.buy] || 0) + 1; toast(`吸收了 1 隻${Z.ZTYPES[d.buy].name}`, 'good'); save(); refreshLair(); renderPanel(); } return; }
+    if (d.build) { const lv = S.lair[d.build] || 0, c = Z.lairCost(d.build, lv); if (S.flesh >= c && lv < Z.LAIR[d.build].max) { S.flesh -= c; S.lair[d.build] = lv + 1; UI.sel = d.build; toast(lv ? `${Z.LAIR[d.build].name} 升到 Lv${lv + 1}` : `${Z.LAIR[d.build].name} 蓋好了！`, 'good'); save(); refreshLair(); renderPanel(); } return; }
+    if (d.job) {
+      const n = +d.n, lv = S.lair.jobcenter || 0, fee = Z.jobFee(d.job, lv) * n;
+      if (lv >= Z.JOBS[d.job] && (S.army.walker || 0) >= n && S.flesh >= fee) { S.flesh -= fee; S.army.walker -= n; S.army[d.job] = (S.army[d.job] || 0) + n; toast(`${n} 隻行屍轉職成${Z.ZTYPES[d.job].name}！`, 'good'); save(); refreshLair(); renderPanel(); }
+      return;
+    }
+    if (d.king) { S.king = d.king; save(); refreshLair(); renderPanel(); return; }
     if (d.deploy != null) { $('#modal').hidden = true; goDeploy(+d.deploy); return; }
     // 部署
     const p = UI.screen === 'deploy' ? plan() : null;
@@ -243,8 +266,10 @@
     if (d.wplace != null) { UI.placing = UI.placing === +d.wplace ? null : +d.wplace; renderPanel(); return; }
     if ('wadd' in d) {
       const t = Z.ZORDER.find(x => (S.army[x] || 0) - usedOf(p, x, -1) > 0) || 'walker';
-      p.waves.push({ type: t, count: Math.min(3, (S.army[t] || 0) - usedOf(p, t, -1)), gx: null, gz: null, delay: 0 });
-      UI.placing = p.waves.length - 1; save(); renderPanel(); return;
+      // 新的一波先插在預設位置（輪流換角度），之後拖旗子調整
+      const pos = Object.values(POS)[p.waves.length % Object.keys(POS).length];
+      p.waves.push({ type: t, count: Math.min(3, (S.army[t] || 0) - usedOf(p, t, -1)), gx: pos[0], gz: pos[1], delay: 0 });
+      UI.placing = null; save(); renderPanel(); toast('拖曳地圖上的旗子調整出生位置'); return;
     }
     if ('wauto' in d) { S.plans[UI.level] = defaultPlan(); UI.placing = null; save(); renderPanel(); return; }
     if ('kplace' in d) { UI.placing = UI.placing === 'king' ? null : 'king'; renderPanel(); return; }
@@ -265,7 +290,22 @@
     if ('kdelay' in d) p.king.delay = +t.value;
     save(); renderPanel();
   }
+  function selectBuilding(k, scroll) {
+    UI.sel = k; UI.tab = 'lair'; R.lairSelect(k); renderPanel();
+    if (scroll) { const el = document.getElementById('bld-' + k); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+  }
+  // 部署：旗子拖完放開
+  function onDrop(id, cell) {
+    if (UI.screen !== 'deploy') return;
+    const p = plan();
+    if (cell && cell !== 'tap') {
+      if (id === 'king') { p.king.gx = cell.x; p.king.gz = cell.z; } else if (p.waves[id]) { p.waves[id].gx = cell.x; p.waves[id].gz = cell.z; }
+      UI.placing = null; save();
+    } else if (cell === null) toast('太靠近建築（紅色虛線內）或超出地圖，旗子放回原位', 'bad');
+    renderPanel();
+  }
   function onGround(pt, btn) {
+    if (UI.screen === 'lair') { const k = R.pickLair(pt); if (k) selectBuilding(k, true); return; }
     if (UI.screen === 'deploy' && UI.placing != null) {
       const c = Z.worldToCell(pt.x, pt.z);
       if (!Z.spawnOK(c.x, c.z)) { toast('太靠近建築（紅色虛線內）或超出地圖', 'bad'); return; }
@@ -290,7 +330,7 @@
   let last = performance.now();
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (UI.screen === 'lair') R.cam.yaw += dt * 0.06;
+    if (UI.screen === 'lair') { R.cam.yaw += dt * 0.04; R.lairFrame(dt); }
     if (UI.screen === 'battle' && B) {
       if (!UI.paused && !B.result) {
         let rem = dt * UI.speed;
@@ -309,7 +349,7 @@
   UI.debug = () => ({ S, B }); // 測試用
   function init() {
     S = load();
-    R.init($('#view'), { click: onGround, hover: onHover });
+    R.init($('#view'), { click: onGround, hover: onHover, drop: onDrop });
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);
     window.addEventListener('resize', () => R.resize());

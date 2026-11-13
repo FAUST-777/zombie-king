@@ -8,8 +8,9 @@
   R.cam = cam;
   const meshes = new Map();      // 角色 id → { g, parts, bar, ... }
   let barMeshes = [];            // 門窗 index → { panel, bar }
+  let wallMeshes = new Map();    // 外牆格 index → { parts, state }
   const effects = [];            // 自己管理的短暫特效
-  let onClick = null, onHover = null;
+  let onClick = null, onHover = null, onDrop = null;
 
   // ---------------- 材質與小工具 ----------------
   const matCache = {};
@@ -60,7 +61,7 @@
 
   // ---------------- 初始化與鏡頭 ----------------
   R.init = function (container, handlers) {
-    onClick = handlers.click; onHover = handlers.hover;
+    onClick = handlers.click; onHover = handlers.hover; onDrop = handlers.drop;
     renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -100,17 +101,25 @@
   // 拖曳旋轉、右鍵／Shift 平移、滾輪縮放；手機單指旋轉、雙指縮放平移；沒拖動就算點擊
   function bindControls(el) {
     const pts = new Map();
-    let start = null, moved = 0, pinch = 0, mid = null;
+    let start = null, moved = 0, pinch = 0, mid = null, drag = null;
     el.addEventListener('contextmenu', e => e.preventDefault());
     el.addEventListener('pointerdown', e => {
       el.setPointerCapture(e.pointerId);
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      if (pts.size === 1) { start = { x: e.clientX, y: e.clientY, btn: e.button, shift: e.shiftKey }; moved = 0; }
-      if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; moved = 99; }
+      if (pts.size === 1) {
+        start = { x: e.clientX, y: e.clientY, btn: e.button, shift: e.shiftKey }; moved = 0;
+        if (R.dragOn && e.button === 0 && !e.shiftKey) { const id = pickMarker(e.clientX, e.clientY); if (id != null) { drag = { id, cell: null }; el.style.cursor = 'grabbing'; } }
+      }
+      if (pts.size === 2) { if (drag) { if (onDrop) onDrop(drag.id, null); drag = null; } const [a, b] = [...pts.values()]; pinch = Math.hypot(a.x - b.x, a.y - b.y); mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; moved = 99; }
     });
     el.addEventListener('pointermove', e => {
       const p = pts.get(e.pointerId);
-      if (!p) { if (onHover) onHover(groundAt(e.clientX, e.clientY)); return; }
+      if (!p) {
+        if (onHover) onHover(groundAt(e.clientX, e.clientY));
+        if (R.dragOn) el.style.cursor = pickMarker(e.clientX, e.clientY) != null ? 'grab' : '';
+        return;
+      }
+      if (drag) { p.x = e.clientX; p.y = e.clientY; drag.cell = dragMarker(drag.id, groundAt(e.clientX, e.clientY)); drag.moved = true; return; }
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.x = e.clientX; p.y = e.clientY;
       if (pts.size === 2) {
@@ -123,6 +132,12 @@
       else { cam.yaw -= dx * 0.006; cam.pitch = Math.max(0.35, Math.min(1.42, cam.pitch + dy * 0.005)); }
     });
     const up = e => {
+      if (drag && pts.has(e.pointerId)) {
+        pts.delete(e.pointerId); el.style.cursor = '';
+        const d = drag; drag = null; start = null;
+        if (onDrop) onDrop(d.id, d.moved ? d.cell : 'tap');
+        return;
+      }
       if (pts.has(e.pointerId)) { pts.delete(e.pointerId); if (!pts.size && start && moved < 6 && onClick) { const g = groundAt(e.clientX, e.clientY); if (g) onClick(g, start.btn); } }
       if (!pts.size) { start = null; pinch = 0; }
     };
@@ -137,9 +152,10 @@
 
   // ---------------- 地圖與便利商店 ----------------
   const cw = (l, x, z) => Z.cellToWorld(l, x, z);
+  let winCells = [];
   R.buildLevel = function (w, opt) {
     opt = opt || {};
-    worldG.clear(); barMeshes = [];
+    worldG.clear(); barMeshes = []; wallMeshes = new Map();
     const W = Z.W, FH = Z.FLOOR_H;
     // 地面：外圍草地、停車場、人行道
     const grass = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), mat(0x34402f)); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.02; grass.receiveShadow = true; worldG.add(grass);
@@ -159,7 +175,10 @@
     for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
       const v = w.k[0][z * W + x], p = cw(0, x, z);
       if (v === Z.K.FLOOR) worldG.add(box(1, 0.04, 1, (x + z) % 2 ? 0xe9e4d6 : 0xdcd6c6, p.x, 0.05, p.z, { noShadow: true }));
-      else if (v === Z.K.WALL) { worldG.add(box(1, 3, 1, 0xf1ece2, p.x, 1.5, p.z)); worldG.add(box(1.02, 0.22, 1.02, (x + z) % 2 ? 0x2fa86a : 0xf08a24, p.x, 2.35, p.z)); }
+      else if (v === Z.K.WALL) {
+        const a = box(1, 3, 1, 0xf1ece2, p.x, 1.5, p.z), b = box(1.02, 0.22, 1.02, (x + z) % 2 ? 0x2fa86a : 0xf08a24, p.x, 2.35, p.z);
+        worldG.add(a, b); wallMeshes.set(z * W + x, { parts: [a, b], state: 0, p });
+      }
       else if (v === Z.K.OBST) {
         worldG.add(box(0.9, 1.4, 0.8, 0xc9c3b4, p.x, 0.7, p.z));
         for (let s = 0; s < 3; s++) for (let t = 0; t < 3; t++) worldG.add(box(0.22, 0.24, 0.2, [0xe85d75, 0x5aa9e6, 0xf2c94c, 0x7bc96f][(s + t + x) % 4], p.x - 0.28 + t * 0.28, 0.4 + s * 0.42, p.z + 0.32, { noShadow: true }));
@@ -188,6 +207,8 @@
       bar.bg.position.set(p.x, 3.4, p.z); bar.fg.position.set(p.x, 3.4, p.z); bar.bg.visible = bar.fg.visible = false; worldG.add(bar.bg, bar.fg);
       barMeshes[b.idx] = { parts, bar, pos: p };
     });
+    winCells = [];
+    w.barriers.forEach(b => { if (b.kind === 'window') b.cells.forEach(([x, z]) => { const p = cw(0, x, z); winCells.push({ x: p.x, z: p.z, b: b.idx }); }); });
     // 招牌
     const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 0.9), new THREE.MeshBasicMaterial({ map: textTexture('24H 便利商店', { bg: '#1f8f5a', color: '#ffffff', w: 1024, h: 112, size: 76 }) }));
     const front = cw(0, 0, B.z1).z + 0.52;
@@ -209,6 +230,23 @@
     const sa = cw(0, ...Z.STAIRS.a.slice(1));
     for (let s = 0; s < 6; s++) worldG.add(box(0.9, 0.5, 0.16, 0x9a7a5a, sa.x, 0.25 + s * 0.5, sa.z + 0.4 - s * 0.16));
   };
+  // 外牆被炸：裂開（變暗＋裂痕）→ 破洞（變成碎石堆）
+  function syncWalls(w) {
+    for (const [i, m] of wallMeshes) {
+      const st = w.k[0][i] !== Z.K.WALL ? 2 : w.wallHit[i] ? 1 : 0;
+      if (st === m.state) continue;
+      m.state = st;
+      if (st === 1) {
+        m.parts[0].material = mat(0xa39b8c);
+        [[-0.2, 1.9, 0.5], [0.15, 1.2, -0.6], [-0.05, 0.6, 0.4]].forEach(([o, y, r]) => {
+          [-0.51, 0.51].forEach(f => { const c = box(0.06, 0.7, 0.06, 0x2a2622, 0, y, 0, { noShadow: true }); c.rotation.z = r; c.position.x = m.p.x + o; c.position.z = m.p.z + f; worldG.add(c); m.parts.push(c); const c2 = box(0.06, 0.7, 0.06, 0x2a2622, m.p.x + f, y, m.p.z + o, { noShadow: true }); c2.rotation.x = r; worldG.add(c2); m.parts.push(c2); });
+        });
+      } else if (st === 2) {
+        m.parts.forEach(o => { o.visible = false; });
+        for (let k = 0; k < 6; k++) worldG.add(box(Z.rnd(0.25, 0.45), Z.rnd(0.15, 0.3), Z.rnd(0.25, 0.45), k % 2 ? 0xc9c1b0 : 0x8f887a, m.p.x + Z.rnd(-0.4, 0.4), 0.1, m.p.z + Z.rnd(-0.4, 0.4)));
+      }
+    }
+  }
   // 門窗狀態（血條、被打晃動、破掉）
   function syncBarriers(w) {
     w.barriers.forEach(b => {
@@ -291,7 +329,11 @@
         unitG.add(o.g, m.bar.bg, m.bar.fg); if (m.st) unitG.add(m.st);
         meshes.set(a.id, m);
       }
-      const g = m.o.g, y = a.l * Z.FLOOR_H;
+      const g = m.o.g;
+      let y = a.l * Z.FLOOR_H;
+      if (isZ && a.l === 0) { // 翻過破窗的窗台
+        for (const w of winCells) { const d = Math.hypot(a.x - w.x, a.z - w.z); if (d < 0.85 && B.w.barriers[w.b].hp <= 0) y += 1.0 * (1 - d / 0.85); }
+      }
       g.position.set(a.x, y, a.z);
       g.rotation.y += (((a.face - g.rotation.y) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 12);
       const P = m.o.P, t = a.anim || 0;
@@ -332,7 +374,7 @@
         if (m.fall > 1.5) { unitG.remove(m.o.g, m.bar.bg, m.bar.fg); meshes.delete(id); }
       } else { unitG.remove(m.o.g, m.bar.bg, m.bar.fg, m.st); meshes.delete(id); }
     }
-    syncBarriers(B.w);
+    syncBarriers(B.w); syncWalls(B.w);
     // 新特效
     B.fx.forEach(e => spawnFx(B, e));
     B.fx.length = 0;
@@ -360,6 +402,10 @@
       s.position.set(e.x, e.y + 0.8, e.z); addFx(s, 0.5, (o, k) => { o.scale.setScalar(0.4 + k * e.r); o.material.opacity = 1 - k; });
       for (let i = 0; i < 14; i++) debris(e.x, e.y + 0.8, e.z, i % 2 ? 0x3a3a3a : 0xff6a2a);
       R.shake = 0.35;
+    } else if (e.kind === 'wall') {
+      const p = cw(0, e.x, e.z);
+      for (let i = 0; i < (e.broken ? 12 : 5); i++) debris(p.x, 1.5, p.z, i % 3 ? 0xd8d0c0 : 0x8f887a);
+      if (e.broken) R.shake = 0.45;
     } else if (e.kind === 'break') {
       const m = barMeshes[e.bar]; if (!m) return;
       for (let i = 0; i < 10; i++) debris(m.pos.x, 1.4, m.pos.z, B.w.barriers[e.bar].kind === 'window' ? 0x9fd3ff : 0x7a5236);
@@ -390,25 +436,64 @@
   // ---------------- 部署標記 ----------------
   const WAVE_COLORS = [0xff5a5a, 0xffa53a, 0xffe14a, 0x5aff7a, 0x5ac8ff, 0xb07aff, 0xff7ad9, 0xffffff];
   R.waveColor = i => '#' + WAVE_COLORS[i % WAVE_COLORS.length].toString(16).padStart(6, '0');
-  let hoverRing = null;
+  let hoverRing = null, markers = [];
+  // 每一波一個「圈圈＋旗子」，可以直接拖曳旗子換位置
+  function flagMesh(text, color) {
+    const g = new THREE.Group();
+    g.add(box(0.07, 2.4, 0.07, 0x3a3226, 0, 1.2, 0));
+    const tex = textTexture(text, { bg: '#' + color.toString(16).padStart(6, '0'), color: '#111', w: 192, h: 128, size: 84 });
+    const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.62), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }));
+    cloth.position.set(0.5, 2.05, 0); g.add(cloth); g.userData.cloth = cloth;
+    g.add(box(0.14, 0.14, 0.14, 0xffd34d, 0, 2.45, 0, { noShadow: true }));
+    return g;
+  }
   R.setMarkers = function (plan, placing) {
-    markG.clear();
-    const ring = (x, z, color, r) => { const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.75, r, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.set(x, 0.1, z); return m; };
-    plan.waves.forEach((v, i) => {
-      if (v.gx == null) return;
-      const p = cw(0, v.gx, v.gz), c = WAVE_COLORS[i % WAVE_COLORS.length];
-      markG.add(ring(p.x, p.z, c, 1.6));
-      const l = label(`${i + 1}. ${Z.ZTYPES[v.type].name}×${v.count}・${v.delay}s`, '#' + c.toString(16).padStart(6, '0'), 1.15);
-      l.position.set(p.x, 1.8 + (i % 3) * 0.9, p.z); markG.add(l);
+    markG.clear(); markers = [];
+    const ring = (color, r) => { const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.75, r, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.y = 0.1; return m; };
+    const list = [];
+    plan.waves.forEach((v, i) => { if (v.gx != null) list.push({ id: i, gx: v.gx, gz: v.gz, color: WAVE_COLORS[i % WAVE_COLORS.length], flag: String(i + 1), text: `${i + 1}. ${Z.ZTYPES[v.type].name}×${v.count}・${v.delay}s`, r: 1.6 }); });
+    if (plan.king && plan.king.on && plan.king.gx != null) list.push({ id: 'king', gx: plan.king.gx, gz: plan.king.gz, color: 0xd070ff, flag: '王', text: `殭屍王・${plan.king.delay}s`, r: 2 });
+    // 同一格的旗子錯開，才拖得到每一支
+    const same = {};
+    list.forEach(m => {
+      const key = m.gx + ',' + m.gz, n = same[key] = (same[key] || 0) + 1;
+      const g = new THREE.Group(), p = cw(0, m.gx, m.gz);
+      g.position.set(p.x, 0, p.z);
+      const rg = ring(m.color, m.r); g.add(rg);
+      const f = flagMesh(m.flag, m.color), a = (n - 1) * 1.3 + 0.6;
+      f.scale.setScalar(1.7);
+      f.position.set(Math.cos(a) * (n > 1 ? 1.2 : 0), 0, Math.sin(a) * (n > 1 ? 1.2 : 0));
+      f.traverse(o => { o.userData.mk = m.id; });
+      g.add(f);
+      const l = label(m.text, '#' + m.color.toString(16).padStart(6, '0'), 1.1);
+      l.position.set(0, 4.6 + (n - 1) * 1.05, 0); g.add(l);
+      markG.add(g);
+      markers.push({ id: m.id, g, ring: rg, flag: f, color: m.color });
     });
-    if (plan.king && plan.king.on && plan.king.gx != null) {
-      const p = cw(0, plan.king.gx, plan.king.gz);
-      markG.add(ring(p.x, p.z, 0xd070ff, 2));
-      const l = label(`殭屍王・${plan.king.delay}s`, '#e0a0ff', 1.2); l.position.set(p.x, 3.2, p.z); markG.add(l);
-    }
-    hoverRing = ring(0, 0, 0x5aff7a, 1.6); hoverRing.visible = false; markG.add(hoverRing);
+    hoverRing = ring(0x5aff7a, 1.6); hoverRing.visible = false; markG.add(hoverRing);
     R.placing = placing;
   };
+  // 找滑鼠底下的旗子：先打旗子模型，打不到就看地面離圈圈中心多近
+  function pickMarker(cx, cy) {
+    if (!markers.length) return null;
+    const r = renderer.domElement.getBoundingClientRect();
+    ray.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1), camera);
+    const hit = ray.intersectObjects(markers.map(m => m.flag), true)[0];
+    if (hit) return hit.object.userData.mk;
+    const g = groundAt(cx, cy); if (!g) return null;
+    let best = null, bd = 1.7;
+    markers.forEach(m => { const d = Math.hypot(m.g.position.x - g.x, m.g.position.z - g.z); if (d < bd) { bd = d; best = m.id; } });
+    return best;
+  }
+  function dragMarker(id, g) {
+    const m = markers.find(x => x.id === id); if (!m || !g) return null;
+    const c = Z.worldToCell(g.x, g.z), ok = Z.spawnOK(c.x, c.z);
+    const p = cw(0, Math.max(0, Math.min(Z.W - 1, c.x)), Math.max(0, Math.min(Z.W - 1, c.z)));
+    m.g.position.set(p.x, 0.25, p.z);
+    m.ring.material.color.setHex(ok ? m.color : 0xff3030);
+    m.flag.rotation.z = Math.sin(performance.now() / 90) * 0.12;
+    return ok ? c : null;
+  }
   R.hoverAt = function (p, ok) {
     if (!hoverRing) return;
     hoverRing.visible = !!(p && R.placing);
@@ -423,6 +508,12 @@
     if (o) orderRing.position.set(o.wx, 0.12, o.wz);
   };
 
+  // 給巢穴場景（lair.js）用的工具
+  R.h = { box, mat, label, textTexture, makeZombieMesh, makeBar, cw, get worldG() { return worldG; }, get unitG() { return unitG; }, get fxG() { return fxG; }, get scene() { return scene; }, groundAt: (x, y) => groundAt(x, y) };
+  // 世界座標 → 螢幕座標（測試、提示用）
+  R.project = function (x, y, z) { updateCamera(); camera.updateMatrixWorld(); const v = new THREE.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect(); return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height }; };
+  R.prepWorld = function () { worldG.clear(); barMeshes = []; wallMeshes = new Map(); winCells = []; };
+
   // ---------------- 每幀 ----------------
   R.shake = 0;
   R.frame = function (dt) {
@@ -433,6 +524,7 @@
       if (e.t >= e.life) { fxG.remove(e.obj); effects.splice(i, 1); }
     }
     if (orderRing && orderRing.visible) orderRing.rotation.z += dt * 2;
+    markers.forEach(m => { m.flag.rotation.y = cam.yaw; }); // 旗面永遠朝鏡頭
     updateCamera();
     if (R.shake > 0) { camera.position.x += (Math.random() - 0.5) * R.shake; camera.position.y += (Math.random() - 0.5) * R.shake; R.shake = Math.max(0, R.shake - dt); }
     renderer.render(scene, camera);

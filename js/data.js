@@ -35,6 +35,8 @@ window.Z = window.Z || {};
   Z.UNJAM = 1.8;           // 排除卡彈要幾秒
   Z.HUMAN_RESIST = { gunner: 220, civ: 110 }; // 人類抵抗力（被咬／被吐到 0 就變殭屍）
   Z.TURN_TIME = 1.2;       // 變身時間
+  Z.CLIMB = 0.85;          // 翻破窗時的速度倍率
+  Z.BODY_R = 0.22;         // 殭屍身體半徑（撞牆、擠門用）
 
   // ---- 巢穴建設 ----
   Z.LAIR = {
@@ -44,10 +46,19 @@ window.Z = window.Z || {};
     bombshop: { name: '爆破工坊', desc: '爆破屍爆炸威力 +20%、範圍 +0.3／級', max: 5, base: 70 },
     acid: { name: '酸液池', desc: '噴吐屍（含劇毒屍王）射程 +0.8、感染力 +12%／級', max: 5, base: 70 },
     hatchery: { name: '孵化場', desc: '每次出征後，免費孵出 1 隻行屍／級', max: 5, base: 100 },
+    jobcenter: { name: '職訓局', desc: '把行屍送去轉職：Lv1 狂奔屍、爆破屍／Lv2 噴吐屍／Lv3 肉盾屍／Lv4 學費 -30%', max: 4, base: 120 },
   };
+  Z.LAIR_ORDER = ['treadmill', 'gym', 'teeth', 'bombshop', 'acid', 'hatchery', 'jobcenter'];
+  // 職訓局：行屍轉職（要幾級才能轉）
+  Z.JOBS = { runner: 1, bomber: 1, spitter: 2, tank: 3 };
+  Z.jobFee = (t, lv) => Math.round((Z.ZTYPES[t].cost - Z.ZTYPES.walker.cost) * 0.75 * (lv >= 4 ? 0.7 : 1));
   Z.lairCost = (k, lv) => Z.LAIR[k].base * (lv + 1);
 
   // ---- 召喚 ----
+  // ---- 爆破 ----
+  Z.WALL_HITS = 2;   // 牆壁要炸幾次才會破（門窗一炸就開）
+  Z.WALL_BLAST_R = 1.35; // 爆炸波及牆壁的距離（爆破工坊每級 +0.15）
+
   Z.GACHA_COST = 50; // 隨機召喚：1~3 隻，依權重抽種類
 
   // ---- 關卡（人類據點）----
@@ -58,11 +69,11 @@ window.Z = window.Z || {};
       gunners: [['pistol', 'counter'], ['pistol', 'winF1'], ['pistol', 'balc1']],
     },
     {
-      name: '加油站便利店', desc: '店長拿霰彈槍守後門，陽台有步槍，門窗加固過。', reward: 220, bar: 1.3, armor: 1.5, civ: 5,
+      name: '加油站便利店', desc: '店長拿霰彈槍守後門，陽台有步槍，門窗加固過。', reward: 220, bar: 1.1, armor: 1.5, civ: 5,
       gunners: [['pistol', 'winF1'], ['shotgun', 'counter'], ['pistol', 'winB1'], ['rifle', 'balc1'], ['shotgun', 'backdoor'], ['pistol', 'winR']],
     },
     {
-      name: '警察駐守便利店', desc: '警察進駐（穿防彈背心，很難感染）：陽台狙擊、衝鋒槍守前窗，門窗很硬。', reward: 400, bar: 2.0, armor: 2.4, civ: 4,
+      name: '警察駐守便利店', desc: '警察進駐（穿防彈背心，很難感染）：陽台狙擊、衝鋒槍守前窗，門窗很硬。', reward: 400, bar: 2.0, armor: 2.0, civ: 4,
       gunners: [['rifle', 'balc1'], ['sniper', 'balc2'], ['smg', 'winF1'], ['smg', 'winF2'], ['shotgun', 'backdoor'], ['pistol', 'winL'], ['rifle', 'up1'], ['smg', 'winR'], ['shotgun', 'winB1']],
     },
   ];

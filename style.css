@@ -60,6 +60,13 @@ main { flex: 1; display: flex; min-height: 0; }
 .pips i { width: 16px; height: 6px; background: #3a4150; border-radius: 2px; }
 .pips i.on { background: var(--toxic); }
 .lvl.lock { opacity: .5; }
+.bld { cursor: pointer; border-radius: 8px; }
+.bld.sel { background: #2a3a1c; box-shadow: inset 3px 0 0 var(--toxic); padding-left: 8px; }
+.jobs { margin-top: 6px; background: #1a1e26; border-radius: 6px; padding: 6px 8px; }
+.jobs p { margin: 0 0 4px; }
+.job { display: flex; align-items: center; gap: 6px; padding: 3px 0; font-size: 13px; }
+.job > span:first-child { flex: 1; }
+.job.lock { opacity: .55; }
 .done { font-size: 11px; color: var(--green); border: 1px solid var(--green); border-radius: 4px; padding: 0 4px; margin-left: 6px; }
 .kcard { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 8px 10px; }
 .kcard small { display: block; color: var(--muted); margin: 2px 0 4px; }
