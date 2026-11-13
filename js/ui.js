@@ -92,33 +92,45 @@
       <section class="card"><h3>${t('king.title')}</h3><p class="muted">${t('king.note')}</p>
       ${Z.KING_ORDER.map(k => `<button class="kcard ${S.king === k ? 'on' : ''}" data-king="${k}"><b>${Z.kn(k)}</b><small>${t(`king.${k}.desc`)}</small>${statLine(Z.kingStats(k, m, lv))}</button>`).join('')}</section>`;
   }
+  function gunSummary(lv) {
+    const c = {}; Z.levelGuns(lv).forEach(g => { c[g.wp] = (c[g.wp] || 0) + 1; });
+    return Object.entries(c).map(([wp, n]) => `${Z.wn(wp)}×${n}`).join(t('common.sep'));
+  }
   function levelsTab() {
     return `<section class="card"><h3>${t('levels.title')}</h3>
       ${Z.LEVELS.map((lv, i) => {
         const lock = i >= S.unlocked;
         return `<div class="lvl ${lock ? 'lock' : ''}"><div><b>${i + 1}. ${Z.lvn(i)}</b>${i < S.unlocked - 1 ? `<span class="done">${t('levels.done')}</span>` : ''}<p class="muted">${t(`lv.${i}.desc`)}</p>
-          <p class="muted">${t('levels.info', { guns: lv.gunners.map(g => Z.wn(g[0])).join(t('common.sep')), civ: lv.civ, bar: lv.bar, armor: lv.armor, reward: lv.reward })}</p></div>
+          <p class="muted">${t('levels.info', { guns: gunSummary(lv), civ: lv.civ, bar: lv.bar, armor: lv.armor, fire: lv.fire || 1, reward: lv.reward })}</p></div>
           <button class="primary" data-deploy="${i}" ${lock ? 'disabled' : ''}>${lock ? t('levels.locked') : t('levels.go')}</button></div>`;
       }).join('')}</section>
       <section class="card"><p class="muted">${t('levels.stats', { r: S.stats.raids, w: S.stats.wins, c: S.stats.conv })}</p><button class="danger sm" data-reset>${t('levels.reset')}</button></section>`;
   }
 
   // ---------------- 進攻部署 ----------------
-  const POS = { front: [17, 30], frontL: [10, 29], back: [16, 6], left: [4, 17], right: [31, 18] };
-  function defaultPlan() {
-    const a = S.army, waves = [];
-    const add = (type, count, pos, delay) => { if (count > 0) waves.push({ type, count, gx: POS[pos][0], gz: POS[pos][1], delay }); };
-    add('tank', Math.min(a.tank || 0, 2), 'front', 0);
-    add('walker', Math.ceil((a.walker || 0) * 0.6), 'front', 0);
-    add('bomber', Math.min(a.bomber || 0, 2), 'front', 4);
-    add('spitter', a.spitter || 0, 'frontL', 6);
-    add('runner', a.runner || 0, 'back', 12);
-    add('walker', (a.walker || 0) - Math.ceil((a.walker || 0) * 0.6), 'left', 10);
-    return { waves, king: { on: true, gx: 18, gz: 32, delay: 16 } };
+  // 每關的預設出生點（依地圖算）
+  const worldFor = i => (Z.lastWorld && Z.lastWorld.lv === Z.LEVELS[i] ? Z.lastWorld : Z.buildWorld(Z.LEVELS[i]));
+  const presets = i => Z.spawnPresets(worldFor(i));
+  const PRESET_ORDER = ['front', 'frontL', 'back', 'left', 'right', 'frontR'];
+  function defaultPlan(i) {
+    const a = S.army, waves = [], P = presets(i);
+    const add = (type, count, pos) => { if (count > 0) waves.push({ type, count, gx: P[pos][0], gz: P[pos][1] }); };
+    add('tank', a.tank || 0, 'front');
+    add('walker', Math.ceil((a.walker || 0) * 0.6), 'front');
+    add('bomber', a.bomber || 0, 'front');
+    add('spitter', a.spitter || 0, 'frontL');
+    add('runner', a.runner || 0, 'back');
+    add('walker', (a.walker || 0) - Math.ceil((a.walker || 0) * 0.6), 'left');
+    return { waves, king: { on: true, gx: P.front[0], gz: P.front[1] } };
   }
+  Z.defaultPlan = (save, i) => { const s0 = S; S = save; const p = defaultPlan(i); S = s0; return p; }; // 給模擬測試用
   function plan() {
-    if (!S.plans[UI.level]) S.plans[UI.level] = defaultPlan();
+    if (!S.plans[UI.level]) S.plans[UI.level] = defaultPlan(UI.level);
     const p = S.plans[UI.level];
+    // 地圖改版後舊的出生點可能不合法 → 換成預設點
+    const w = worldFor(UI.level), P = presets(UI.level);
+    p.waves.forEach((v, i) => { if (v.gx != null && !Z.spawnOK(v.gx, v.gz, w)) { const q = P[PRESET_ORDER[i % PRESET_ORDER.length]]; v.gx = q[0]; v.gz = q[1]; } });
+    if (p.king.gx != null && !Z.spawnOK(p.king.gx, p.king.gz, w)) { p.king.gx = P.front[0]; p.king.gz = P.front[1]; }
     // 軍隊數量變少時自動修正
     Z.ZORDER.forEach(k => {
       let over = p.waves.filter(v => v.type === k).reduce((s, v) => s + v.count, 0) - (S.army[k] || 0);
@@ -127,34 +139,32 @@
     return p;
   }
   const usedOf = (p, k, except) => p.waves.reduce((s, v, i) => s + (v.type === k && i !== except ? v.count : 0), 0);
-  const sec = d => t('common.sec', { n: d });
   function deployPanel() {
     const lv = Z.LEVELS[UI.level], p = plan();
-    const delays = Array.from({ length: 31 }, (_, i) => i * 2).concat([70, 80, 90, 120]);
     const waves = p.waves.map((v, i) => {
       const avail = (S.army[v.type] || 0) - usedOf(p, v.type, i);
       return `<div class="wave" style="border-left-color:${R.waveColor(i)}">
         <div class="wrow"><b style="color:${R.waveColor(i)}">${t('dep.wave', { n: i + 1 })}</b>
           <select data-wtype="${i}">${Z.ZORDER.map(k => `<option value="${k}" ${k === v.type ? 'selected' : ''}>${t('dep.have', { name: Z.zn(k), n: S.army[k] || 0 })}</option>`).join('')}</select>
           <button class="sm" data-wdel="${i}">${t('common.delete')}</button></div>
-        <div class="wrow"><span>${t('dep.count')}</span><button class="sm" data-wcnt="${i}" data-d="-1">－</button><b class="num">${v.count}</b><button class="sm" data-wcnt="${i}" data-d="1" ${v.count >= avail ? 'disabled' : ''}>＋</button><span class="muted">／${avail}</span>
-          <span>${t('dep.delay')}</span><select data-wdelay="${i}">${delays.map(d => `<option value="${d}" ${d === v.delay ? 'selected' : ''}>${sec(d)}</option>`).join('')}</select></div>
+        <div class="wrow"><span>${t('dep.count')}</span><button class="sm" data-wcnt="${i}" data-d="-1">－</button><b class="num">${v.count}</b><button class="sm" data-wcnt="${i}" data-d="1" ${v.count >= avail ? 'disabled' : ''}>＋</button><span class="muted">／${avail}</span></div>
         <button class="place ${UI.placing === i ? 'on' : ''}" data-wplace="${i}">${UI.placing === i ? t('dep.placing') : v.gx == null ? t('dep.placeFirst') : t('dep.dragFlag', { n: i + 1 })}</button></div>`;
     }).join('');
     const k = p.king;
     const totalUsed = Z.ZORDER.map(x => `${Z.zn(x)} ${usedOf(p, x, -1)}/${S.army[x] || 0}`).join('・');
-    const where = post => t(post.startsWith('balc') ? 'dep.balcony' : post === 'up1' ? 'dep.floor2' : 'dep.floor1');
+    // 槍手依槍種分組：幾把、在一樓／二樓
+    const guns = {}; Z.levelGuns(lv).forEach(g => { const o = guns[g.wp] = guns[g.wp] || [0, 0]; o[g.f]++; });
+    const order = ['pistol', 'shotgun', 'smg', 'rifle', 'sniper', 'lmg', 'hmg'].filter(x => guns[x]);
     return `<section class="card"><h3>${Z.lvn(UI.level)}</h3><p class="muted">${t(`lv.${UI.level}.desc`)}</p>
-        <div class="tbl"><table class="guns"><tr><th>${t('gun.weapon')}</th><th>${t('gun.dmg')}</th><th>${t('gun.mag')}</th><th>${t('gun.reload')}</th><th>${t('gun.acc')}</th><th>${t('gun.jam')}</th><th>${t('gun.range')}</th></tr>
-        ${lv.gunners.map(([wp, post]) => { const W = Z.WEAPONS[wp]; return `<tr><td>${Z.wn(wp)}<small>${where(post)}</small></td><td>${W.dmg}${W.pellets > 1 ? '×' + W.pellets : ''}</td><td>${W.mag}</td><td>${W.reload}s</td><td>${Math.round(W.acc * 100)}%</td><td>${(W.jam * 100).toFixed(1)}%</td><td>${W.range}</td></tr>`; }).join('')}</table></div>
-        <p class="muted">${t('dep.bldNote', { civ: lv.civ })}</p></section>
+        <div class="tbl"><table class="guns"><tr><th>${t('gun.weapon')}</th><th>${t('gun.count')}</th><th>${t('gun.dmg')}</th><th>${t('gun.mag')}</th><th>${t('gun.reload')}</th><th>${t('gun.acc')}</th><th>${t('gun.jam')}</th><th>${t('gun.range')}</th></tr>
+        ${order.map(wp => { const W = Z.WEAPONS[wp], g = guns[wp]; return `<tr><td>${Z.wn(wp)}<small>${g[1] ? t('dep.floorSplit', { a: g[0], b: g[1] }) : ''}</small></td><td>×${g[0] + g[1]}</td><td>${Math.round(W.dmg * (lv.fire || 1))}${W.pellets > 1 ? '×' + W.pellets : ''}</td><td>${W.mag}</td><td>${W.reload}s</td><td>${Math.round(W.acc * 100)}%</td><td>${(W.jam * 100).toFixed(1)}%</td><td>${W.range}</td></tr>`; }).join('')}</table></div>
+        <p class="muted">${t('dep.bldNote', { civ: lv.civ, guns: Z.levelGuns(lv).length, time: lv.time })}</p></section>
       <section class="card"><h3>${t('dep.waves')}</h3><p class="muted">${t('dep.wavesNote')}</p>
         ${waves || `<p class="muted">${t('dep.noWave')}</p>`}
         <div class="brow"><button data-wadd>${t('dep.add')}</button><button data-wauto>${t('dep.auto')}</button></div>
         <p class="muted small">${t('dep.used', { s: totalUsed })}</p></section>
       <section class="card"><h3>${t('dep.king', { name: Z.kn(S.king), lv: S.kingLv })}</h3>
-        <div class="wrow"><label><input type="checkbox" data-kon ${k.on ? 'checked' : ''}> ${t('dep.kingOn')}</label>
-          <span>${t('dep.delay')}</span><select data-kdelay>${delays.map(d => `<option value="${d}" ${d === k.delay ? 'selected' : ''}>${sec(d)}</option>`).join('')}</select></div>
+        <div class="wrow"><label><input type="checkbox" data-kon ${k.on ? 'checked' : ''}> ${t('dep.kingOn')}</label></div>
         <button class="place ${UI.placing === 'king' ? 'on' : ''}" data-kplace ${k.on ? '' : 'disabled'}>${UI.placing === 'king' ? t('dep.placing') : k.gx == null ? t('dep.kingPlace') : t('dep.kingDrag')}</button>
         <p class="muted">${t('dep.kingNote')}</p></section>
       <section class="card"><button class="primary big" data-go>${t('dep.go')}</button><button class="big2" data-screen="lair">${t('dep.back')}</button></section>`;
@@ -178,8 +188,8 @@
     const pb = document.querySelector('[data-bpause]'); if (pb) pb.classList.toggle('on', UI.paused);
     const rb = document.querySelector('[data-retreat]'); if (rb) rb.disabled = !!B.result;
     const king = B.zombies.find(z => z.isKing);
-    set('bking', king ? (king.hp > 0 ? t('bt.kingHp', { hp: Math.ceil(king.hp), max: king.maxHp }) : t('bt.kingDown')) : B.kingPlan ? t('bt.kingSoon', { s: Math.max(0, Math.ceil(B.kingPlan.delay - B.t)) }) : t('bt.noKing'));
-    set('bwaves', B.waves.map(v => `<span class="wv ${v.spawned ? 'out' : ''}" style="border-color:${R.waveColor(v.n - 1)}">${v.n}. ${Z.zn(v.type)}×${v.count} ${v.spawned ? t('bt.out') : Math.max(0, Math.ceil(v.delay - B.t)) + 's'}</span>`).join('') || `<span class="muted">${t('bt.noWave')}</span>`);
+    set('bking', king ? (king.hp > 0 ? t('bt.kingHp', { hp: Math.ceil(king.hp), max: king.maxHp }) : t('bt.kingDown')) : t('bt.noKing'));
+    set('bwaves', B.waves.map(v => `<span class="wv" style="border-color:${R.waveColor(v.n - 1)}">${v.n}. ${Z.zn(v.type)}×${v.count}</span>`).join('') || `<span class="muted">${t('bt.noWave')}</span>`);
     set('bguntitle', t('bt.humans', { n: B.humans.filter(h => h.kind === 'civ' && !h.turning).length }));
     set('bguns', B.humans.filter(h => h.kind === 'gunner').map(h => {
       const W = Z.WEAPONS[h.weapon], st = h.turning ? `<span class="conv">${t('st.turn')}</span>` : h.jam > 0 ? `<span class="bad">${t('st.jam')}</span>` : h.reload > 0 ? `<span class="warn">${t('st.reload')}</span>` : `${h.mag}/${W.mag}`;
@@ -190,7 +200,7 @@
   function hudBattle() {
     if (!B) return;
     const alive = B.zombies.filter(z => z.hp > 0).length;
-    $('#hud').innerHTML = `<span>${t('hud.time')} <b>${Math.floor(B.t)}</b>/${Z.TIME_LIMIT}s</span><span>${t('hud.humans')} <b>${B.humans.filter(h => !h.turning).length}</b>/${B.totalHumans}</span><span>${t('hud.zombies')} <b>${alive}</b></span><span class="conv">${t('hud.conv')} <b>${B.conv}</b></span>`;
+    $('#hud').innerHTML = `<span>${t('hud.time')} <b>${Math.floor(B.t)}</b>/${B.timeLimit}s</span><span>${t('hud.humans')} <b>${B.humans.filter(h => !h.turning).length}</b>/${B.totalHumans}</span><span>${t('hud.zombies')} <b>${alive}</b></span><span class="conv">${t('hud.conv')} <b>${B.conv}</b></span>`;
   }
   function startBattle() {
     const p = plan();
@@ -204,7 +214,8 @@
     B = Bt.start(S, UI.level, p);
     UI.screen = 'battle'; UI.placing = null; UI.paused = false; R.dragOn = false;
     R.clearUnits(); R.clearMarkers(); R.buildLevel(B.w);
-    Object.assign(R.cam, { pitch: 0.92, dist: 30 });
+    R.maxDist = Math.max(70, B.w.W * 1.5);
+    Object.assign(R.cam, { pitch: 0.92, dist: Math.round(B.w.W * 0.85), tx: 0, tz: 1.5 });
     $('#hud').hidden = false; hint(t('hint.battle'));
     renderPanel();
   }
@@ -271,9 +282,11 @@
   function goDeploy(i) {
     UI.level = i; UI.screen = 'deploy'; UI.placing = null; B = null; R.dragOn = true;
     R.clearUnits(); R.showOrder(null);
-    R.buildLevel(Z.buildWorld(Z.LEVELS[i]), { deploy: true });
+    const w = Z.buildWorld(Z.LEVELS[i]);
+    R.buildLevel(w, { deploy: true });
     R.setMarkers(plan(), null);
-    Object.assign(R.cam, { yaw: 0.65, pitch: 1.05, dist: 40, tx: 0, tz: 1.5 });
+    R.maxDist = Math.max(70, w.W * 1.5);
+    Object.assign(R.cam, { yaw: 0.65, pitch: 1.05, dist: Math.round(w.W * 1.1), tx: 0, tz: 1.5 });
     $('#hud').hidden = true; hint(t('hint.deploy'));
     renderPanel();
   }
@@ -335,11 +348,11 @@
     if ('wadd' in d) {
       const k = Z.ZORDER.find(x => (S.army[x] || 0) - usedOf(p, x, -1) > 0) || 'walker';
       // 新的一波先插在預設位置（輪流換角度），之後拖旗子調整
-      const pos = Object.values(POS)[p.waves.length % Object.keys(POS).length];
-      p.waves.push({ type: k, count: Math.min(3, (S.army[k] || 0) - usedOf(p, k, -1)), gx: pos[0], gz: pos[1], delay: 0 });
+      const pos = presets(UI.level)[PRESET_ORDER[p.waves.length % PRESET_ORDER.length]];
+      p.waves.push({ type: k, count: Math.min(3, (S.army[k] || 0) - usedOf(p, k, -1)), gx: pos[0], gz: pos[1] });
       UI.placing = null; save(); renderPanel(); toast(t('toast.dragFlag')); return;
     }
-    if ('wauto' in d) { S.plans[UI.level] = defaultPlan(); UI.placing = null; save(); renderPanel(); return; }
+    if ('wauto' in d) { S.plans[UI.level] = defaultPlan(UI.level); UI.placing = null; save(); renderPanel(); return; }
     if ('kplace' in d) { UI.placing = UI.placing === 'king' ? null : 'king'; renderPanel(); return; }
     if ('go' in d) { startBattle(); return; }
     // 戰鬥
@@ -360,9 +373,7 @@
     if (UI.screen !== 'deploy') return;
     const p = plan();
     if (d.wtype != null) { const v = p.waves[+d.wtype]; v.type = el.value; v.count = Math.min(v.count, Math.max(0, (S.army[v.type] || 0) - usedOf(p, v.type, +d.wtype))); }
-    if (d.wdelay != null) p.waves[+d.wdelay].delay = +el.value;
     if ('kon' in d) p.king.on = el.checked;
-    if ('kdelay' in d) p.king.delay = +el.value;
     save(); renderPanel();
   }
   function selectBuilding(k, scroll) {
@@ -410,8 +421,9 @@
       if (!UI.paused && !B.result) {
         let rem = dt * UI.speed;
         while (rem > 1e-6) { const h = Math.min(0.05, rem); Bt.step(B, h); rem -= h; if (B.result) break; }
-        if (B.result) { updBattle(); showResult(); }
       }
+      // 打完（或按了撤退）→ 結算只顯示一次
+      if (B.result && !B.shown) { B.shown = true; updBattle(); showResult(); }
       R.syncBattle(B, UI.paused ? 0 : dt * UI.speed);
       R.showOrder(B.kingOrder);
       hudBattle();
@@ -425,6 +437,7 @@
   function init() {
     S = load();
     document.documentElement.lang = Z.settings.lang;
+    const st = $('#splashTitle'); if (st) st.innerHTML = `<b>${t('title')}</b><small>ZOMBIE KING</small>`;
     R.init($('#view'), { click: onGround, hover: onHover, drop: onDrop });
     document.addEventListener('click', onClick);
     document.addEventListener('change', onChange);

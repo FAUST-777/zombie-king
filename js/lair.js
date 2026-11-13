@@ -119,7 +119,7 @@
   // ---------------- 建構整個巢穴 ----------------
   R.buildLair = function (S, sel) {
     const h = R.h;
-    R.prepWorld(); R.clearUnits();
+    R.prepWorld(); R.clearUnits(); R.resetEnv();
     const g0 = h.worldG;
     plots = {}; anims = []; wanderers = []; selRing = null;
     let seed = 7; const sr = (a, b) => { seed = (seed * 16807) % 2147483647; return a + (seed / 2147483647) * (b - a); }; // 岩壁每次長一樣

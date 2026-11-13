@@ -134,3 +134,16 @@ a.donate:hover { background: #d84a7e; }
 .xp { flex: 1; min-width: 120px; height: 8px; background: #3a4150; border-radius: 4px; overflow: hidden; }
 .xp i { display: block; height: 100%; background: var(--gold); }
 .tbl { overflow-x: auto; }
+
+/* 開場動畫（比照天空裂洞物語：白 → 黑 → LOGO → 標題） */
+#splash { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: #fff;
+  animation: splashDark 1.6s ease-in-out .2s forwards; transition: opacity .7s ease; cursor: pointer; }
+#splash img { position: absolute; width: min(420px, 72vw); height: auto; opacity: 0; animation: splashLogo 2.4s ease 1.8s forwards; }
+#splash.out { opacity: 0; pointer-events: none; }
+#splashTitle { position: absolute; text-align: center; opacity: 0; animation: splashTitle 1.4s ease 4.1s forwards; }
+#splashTitle b { display: block; font-size: min(72px, 15vw); font-weight: 900; color: var(--toxic); letter-spacing: 8px;
+  text-shadow: 0 0 18px rgba(182, 242, 74, .7), 0 6px 0 #2a4a10; }
+#splashTitle small { display: block; margin-top: 8px; color: #8f97a8; letter-spacing: 10px; font-size: 14px; }
+@keyframes splashDark { to { background: #000; } }
+@keyframes splashLogo { 0% { opacity: 0; } 30%, 75% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes splashTitle { 0% { opacity: 0; transform: scale(1.25); filter: blur(6px); } 100% { opacity: 1; transform: none; filter: none; } }

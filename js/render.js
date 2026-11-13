@@ -79,7 +79,7 @@
     sun.position.set(-18, 30, 14); sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, near: 1, far: 90 });
-    scene.add(sun);
+    scene.add(sun); R.setSun(sun);
     worldG = new THREE.Group(); unitG = new THREE.Group(); fxG = new THREE.Group(); markG = new THREE.Group();
     scene.add(worldG, unitG, fxG, markG);
     ray = new THREE.Raycaster(); groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -128,7 +128,7 @@
       p.x = e.clientX; p.y = e.clientY;
       if (pts.size === 2) {
         const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
-        if (pinch) cam.dist = Math.max(12, Math.min(70, cam.dist * pinch / d));
+        if (pinch) cam.dist = Math.max(12, Math.min(R.maxDist || 70, cam.dist * pinch / d));
         pan(m.x - mid.x, m.y - mid.y); pinch = d; mid = m; return;
       }
       moved += Math.abs(dx) + Math.abs(dy);
@@ -146,64 +146,124 @@
       if (!pts.size) { start = null; pinch = 0; }
     };
     el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-    el.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(12, Math.min(70, cam.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
+    el.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(12, Math.min(R.maxDist || 70, cam.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
   }
   function pan(dx, dy) {
     const k = cam.dist * 0.0018, s = Math.sin(cam.yaw), c = Math.cos(cam.yaw);
     cam.tx -= (c * dx + s * dy) * k; cam.tz -= (-s * dx + c * dy) * k;
-    cam.tx = Math.max(-20, Math.min(20, cam.tx)); cam.tz = Math.max(-20, Math.min(20, cam.tz));
+    const L = R.panLimit || 20;
+    cam.tx = Math.max(-L, Math.min(L, cam.tx)); cam.tz = Math.max(-L, Math.min(L, cam.tz));
   }
 
-  // ---------------- 地圖與便利商店 ----------------
+  // ---------------- 地圖與建築（依文字地圖畫，大量方塊用 InstancedMesh）----------------
   const cw = (l, x, z) => Z.cellToWorld(l, x, z);
-  let winCells = [];
+  let winCells = [], lowMeshes = new Map(), batchMeshes = {};
+  // 同色方塊合併成一個 InstancedMesh；回傳 {key,i} 方便之後隱藏／變色
+  function Batch() {
+    const groups = new Map();
+    return {
+      add(color, x, y, z, sx, sy, sz, o) {
+        o = o || {};
+        const key = `${color}|${o.glass || ''}|${o.noShadow ? 1 : 0}|${o.tint ? 1 : 0}`;
+        let g = groups.get(key); if (!g) groups.set(key, g = { color, o, items: [] });
+        g.items.push([x, y, z, sx, sy, sz, o.ry || 0]);
+        return { key, i: g.items.length - 1 };
+      },
+      build(parent) {
+        const out = {}, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), white = new THREE.Color(1, 1, 1);
+        for (const [key, g] of groups) {
+          const material = g.o.glass ? new THREE.MeshLambertMaterial({ color: g.color, transparent: true, opacity: g.o.glass, depthWrite: false }) : mat(g.color);
+          const im = new THREE.InstancedMesh(boxGeo, material, g.items.length);
+          g.items.forEach((it, i) => { e.set(0, it[6], 0); q.setFromEuler(e); m4.compose(new THREE.Vector3(it[0], it[1], it[2]), q, new THREE.Vector3(it[3], it[4], it[5])); im.setMatrixAt(i, m4); if (g.o.tint) im.setColorAt(i, white); });
+          im.castShadow = !g.o.noShadow && !g.o.glass; im.receiveShadow = !g.o.glass;
+          parent.add(im); out[key] = im;
+        }
+        return out;
+      },
+    };
+  }
+  const hideInst = r => { const im = batchMeshes[r.key]; if (!im) return; const m4 = new THREE.Matrix4(); im.getMatrixAt(r.i, m4); m4.scale(new THREE.Vector3(0, 0, 0)); im.setMatrixAt(r.i, m4); im.instanceMatrix.needsUpdate = true; };
+  const tintInst = (r, c) => { const im = batchMeshes[r.key]; if (!im || !im.instanceColor) return; im.setColorAt(r.i, new THREE.Color(c)); im.instanceColor.needsUpdate = true; };
+  // 每關的建築配色
+  const THEMES = [
+    { wall: 0xf1ece2, s1: 0x2fa86a, s2: 0xf08a24, f1: 0xe9e4d6, f2: 0xdcd6c6 }, // 便利商店
+    { wall: 0xf1ece2, s1: 0xd8392b, s2: 0xf2c94c, f1: 0xe9e4d6, f2: 0xdcd6c6 },
+    { wall: 0xe6e8ee, s1: 0x2b3a75, s2: 0xf0f0f0, f1: 0xdfe2ea, f2: 0xd2d6e0 },
+    { wall: 0xf4f6f8, s1: 0x3aa0d8, s2: 0xffffff, f1: 0xe8f0f4, f2: 0xdbe6ec }, // 診所
+    { wall: 0xe8d6b8, s1: 0xb5523a, s2: 0xe8d6b8, f1: 0xd9c4a0, f2: 0xcdb790 }, // 學校
+    { wall: 0xdcdde3, s1: 0x8a4fd8, s2: 0x2ec4b6, f1: 0xeeeef2, f2: 0xe2e2e8 }, // 購物中心
+    { wall: 0xc9d1dc, s1: 0x1f3a6b, s2: 0xffffff, f1: 0xd5dae2, f2: 0xc8ced8 }, // 警察局
+    { wall: 0x8f9470, s1: 0x5a5f42, s2: 0x6f744f, f1: 0xa4a582, f2: 0x989a76 }, // 軍事基地
+  ];
+  let sun = null;
   R.buildLevel = function (w, opt) {
     opt = opt || {};
-    worldG.clear(); barMeshes = []; wallMeshes = new Map();
-    const W = Z.W, FH = Z.FLOOR_H;
-    // 地面：外圍草地、停車場、人行道
-    const grass = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), mat(0x34402f)); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.02; grass.receiveShadow = true; worldG.add(grass);
+    worldG.clear(); barMeshes = []; wallMeshes = new Map(); lowMeshes = new Map();
+    const W = w.W, FH = Z.FLOOR_H, li = Math.max(0, Z.LEVELS.indexOf(w.lv)), th = THEMES[li] || THEMES[0];
+    const K = Z.K, k0 = w.k[0], k1 = w.k[1], ch0 = w.ch[0];
+    const at0 = (x, z) => (Z.inMap(x, z) ? k0[z * W + x] : K.GROUND), at1 = (x, z) => (Z.inMap(x, z) ? k1[z * W + x] : K.VOID);
+    // 光影、霧跟著地圖大小
+    scene.fog.near = Math.max(55, W * 1.6); scene.fog.far = Math.max(110, W * 3.2);
+    if (sun) { const r = W * 0.62; Object.assign(sun.shadow.camera, { left: -r, right: r, top: r, bottom: -r, far: 90 + W }); sun.shadow.camera.updateProjectionMatrix(); }
+    R.panLimit = W / 2;
+    const grass = new THREE.Mesh(new THREE.PlaneGeometry(W * 5, W * 5), mat(0x34402f)); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.02; grass.receiveShadow = true; worldG.add(grass);
     const lot = new THREE.Mesh(new THREE.PlaneGeometry(W, W), mat(0x474a52)); lot.rotation.x = -Math.PI / 2; lot.receiveShadow = true; worldG.add(lot);
-    for (let i = -14; i <= 14; i += 3) { worldG.add(box(0.12, 0.02, 2.4, 0xd8d8d0, i, 0.01, 9.5, { noShadow: true })); worldG.add(box(0.12, 0.02, 2.4, 0xd8d8d0, i, 0.01, -9.5, { noShadow: true })); }
-    const B = Z.BLD, c0 = cw(0, B.x0, B.z0), c1 = cw(0, B.x1, B.z1);
-    worldG.add(box(c1.x - c0.x + 4, 0.06, c1.z - c0.z + 4, 0x8c8a84, (c0.x + c1.x) / 2, 0.03, (c0.z + c1.z) / 2, { noShadow: true }));
-    // 出生禁止區（部署時顯示）
+    // 部署時：出生區（綠）／不能放（紅）的格子圖
     if (opt.deploy) {
-      const lx0 = cw(0, B.x0 - 3, 0).x - 0.5, lx1 = cw(0, B.x1 + 3, 0).x + 0.5, lz0 = cw(0, 0, B.z0 - 3).z - 0.5, lz1 = cw(0, 0, B.z1 + 3).z + 0.5;
-      const g = new THREE.BufferGeometry().setFromPoints([[lx0, lz0], [lx1, lz0], [lx1, lz1], [lx0, lz1], [lx0, lz0]].map(([x, z]) => new THREE.Vector3(x, 0.08, z)));
-      worldG.add(new THREE.Line(g, new THREE.LineDashedMaterial({ color: 0xff5050, dashSize: 0.6, gapSize: 0.4 })).computeLineDistances());
-      const ok = new THREE.Mesh(new THREE.PlaneGeometry(W - 2, W - 2), new THREE.MeshBasicMaterial({ color: 0x5aff7a, transparent: true, opacity: 0.06 }));
-      ok.rotation.x = -Math.PI / 2; ok.position.y = 0.04; worldG.add(ok);
-    }
-    // 一樓
-    for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
-      const v = w.k[0][z * W + x], p = cw(0, x, z);
-      if (v === Z.K.FLOOR) worldG.add(box(1, 0.04, 1, (x + z) % 2 ? 0xe9e4d6 : 0xdcd6c6, p.x, 0.05, p.z, { noShadow: true }));
-      else if (v === Z.K.WALL) {
-        const a = box(1, 3, 1, 0xf1ece2, p.x, 1.5, p.z), b = box(1.02, 0.22, 1.02, (x + z) % 2 ? 0x2fa86a : 0xf08a24, p.x, 2.35, p.z);
-        worldG.add(a, b); wallMeshes.set(z * W + x, { parts: [a, b], state: 0, p });
+      const c = document.createElement('canvas'); c.width = c.height = W;
+      const x2 = c.getContext('2d'), img = x2.createImageData(W, W);
+      for (let j = 0; j < W * W; j++) {
+        const ok = w.spawn[j], ground = k0[j] === K.GROUND && k1[j] === K.VOID;
+        const col = ok ? [90, 255, 122, 46] : ground ? [255, 70, 70, 70] : [0, 0, 0, 0];
+        img.data.set(col, j * 4);
       }
-      else if (v === Z.K.OBST) {
-        worldG.add(box(0.9, 1.4, 0.8, 0xc9c3b4, p.x, 0.7, p.z));
-        for (let s = 0; s < 3; s++) for (let t = 0; t < 3; t++) worldG.add(box(0.22, 0.24, 0.2, [0xe85d75, 0x5aa9e6, 0xf2c94c, 0x7bc96f][(s + t + x) % 4], p.x - 0.28 + t * 0.28, 0.4 + s * 0.42, p.z + 0.32, { noShadow: true }));
+      x2.putImageData(img, 0, 0);
+      const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter;
+      const ov = new THREE.Mesh(new THREE.PlaneGeometry(W, W), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+      ov.rotation.x = -Math.PI / 2; ov.position.y = 0.05; worldG.add(ov);
+    }
+    const bt = Batch(), glass = { glass: 0.3, noShadow: true };
+    const wallish0 = (x, z) => { const v = at0(x, z); return v === K.WALL || v === K.BAR; };
+    for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
+      const j = z * W + x, v = k0[j], c = ch0[j], p = cw(0, x, z);
+      if (v === K.FLOOR) bt.add((x + z) % 2 ? th.f1 : th.f2, p.x, 0.05, p.z, 1, 0.04, 1, { noShadow: true });
+      else if (v === K.WALL) {
+        const a = bt.add(th.wall, p.x, 1.5, p.z, 1, 3, 1, { tint: true }), b = bt.add((x + z) % 2 ? th.s1 : th.s2, p.x, 2.35, p.z, 1.02, 0.22, 1.02, { tint: true });
+        wallMeshes.set(j, { refs: [a, b], state: 0, p });
+      } else if (v === K.LOW) {
+        const a = bt.add(0xa89a72, p.x, 0.42, p.z, 1, 0.84, 1), b = bt.add(0x8f835f, p.x, 0.88, p.z, 0.9, 0.1, 0.9, { noShadow: true });
+        lowMeshes.set(j, { refs: [a, b], p });
+      } else if (v === K.OBST) {
+        if (c === 'S') {
+          bt.add(0xc9c3b4, p.x, 0.7, p.z, 0.9, 1.4, 0.8);
+          for (let s = 0; s < 3; s++) for (let t = 0; t < 3; t++) bt.add([0xe85d75, 0x5aa9e6, 0xf2c94c, 0x7bc96f][(s + t + x) % 4], p.x - 0.28 + t * 0.28, 0.4 + s * 0.42, p.z + 0.32, 0.22, 0.24, 0.2, { noShadow: true });
+        } else if (c === 'c') { bt.add(0x8a6a4a, p.x, 0.5, p.z, 1, 1, 0.9); bt.add(0xd8d0c0, p.x, 1.03, p.z, 1.02, 0.06, 0.95, { noShadow: true }); }
+        else if (c === 'b') { bt.add(0xf2f2f2, p.x, 0.3, p.z, 0.9, 0.45, 0.95); bt.add(0x8fc0e8, p.x, 0.56, p.z - 0.3, 0.7, 0.1, 0.25, { noShadow: true }); }
+        else if (c === 't') { bt.add(0x9a7a5a, p.x, 0.72, p.z, 0.95, 0.08, 0.8); bt.add(0x6a5a4a, p.x, 0.36, p.z, 0.8, 0.7, 0.6); }
+        else if (c === 'p') { bt.add(0xd84a3a, p.x, 0.75, p.z, 0.6, 1.5, 0.5); bt.add(0x222222, p.x, 1.1, p.z + 0.26, 0.4, 0.3, 0.02, { noShadow: true }); }
+        else if (c === 'T') { bt.add(0x5a4030, p.x, 0.9, p.z, 0.3, 1.8, 0.3); bt.add(0x3f7a3a, p.x, 2.3, p.z, 1.6, 1.4, 1.6); }
+        else if (c === 'L') bt.add(0x5a4a3a, p.x, FH / 2, p.z, 0.25, FH, 0.25);
+        else { const col = [0xc0392b, 0x2f6fb0, 0xd8d8d8, 0x3a3f4a][(x * 3 + z) % 4]; bt.add(col, p.x, 0.5, p.z, 0.98, 0.7, 0.98); bt.add(0x223344, p.x, 1.0, p.z, 0.8, 0.4, 0.8); } // 車
       }
     }
     // 門窗
     w.barriers.forEach(b => {
-      const parts = [];
+      const parts = [], ax = b.alongX;
+      const sx = ax ? 1 : 0.16, sz = ax ? 0.16 : 1;
       b.cells.forEach(([x, z]) => {
-        const p = cw(0, x, z), alongX = b.face === 'z+' || b.face === 'z-';
-        const sx = alongX ? 1 : 0.16, sz = alongX ? 0.16 : 1;
+        const p = cw(0, x, z);
         if (b.kind === 'window') {
-          worldG.add(box(1, 1, 1, 0xf1ece2, p.x, 0.5, p.z)); worldG.add(box(1, 0.8, 1, 0xf1ece2, p.x, 2.6, p.z));
-          worldG.add(box(1.02, 0.22, 1.02, 0x2fa86a, p.x, 2.35, p.z));
-          parts.push(box(sx * 0.95 || 0.9, 1.2, sz * 0.95 || 0.9, 0x9fd3ff, p.x, 1.6, p.z, { mat: { transparent: true, opacity: 0.45 }, noShadow: true }));
-          parts.push(box(alongX ? 1 : 0.2, 0.08, alongX ? 0.2 : 1, 0x8a6a4a, p.x, 1.6, p.z));
+          bt.add(th.wall, p.x, 0.5, p.z, 1, 1, 1); bt.add(th.wall, p.x, 2.6, p.z, 1, 0.8, 1); bt.add(th.s1, p.x, 2.35, p.z, 1.02, 0.22, 1.02);
+          parts.push(box(ax ? 0.95 : 0.16, 1.2, ax ? 0.16 : 0.95, 0x9fd3ff, p.x, 1.6, p.z, { mat: { transparent: true, opacity: 0.45 }, noShadow: true }));
+          parts.push(box(ax ? 1 : 0.2, 0.08, ax ? 0.2 : 1, 0x8a6a4a, p.x, 1.6, p.z));
+        } else if (b.kind === 'gate') {
+          for (let k = -2; k <= 2; k++) parts.push(box(ax ? 0.06 : 0.1, 1.6, ax ? 0.1 : 0.06, 0x4a4f58, p.x + (ax ? k * 0.2 : 0), 0.8, p.z + (ax ? 0 : k * 0.2)));
+          parts.push(box(sx || 1, 0.1, sz || 1, 0x4a4f58, p.x, 1.55, p.z)); parts.push(box(sx || 1, 0.1, sz || 1, 0x4a4f58, p.x, 0.4, p.z));
         } else {
-          worldG.add(box(1, 0.6, 1, 0xf1ece2, p.x, 2.7, p.z));
-          const front = b.id === 'frontDoor';
-          parts.push(box(sx || 1, 2.4, sz || 1, front ? 0x7fc4e8 : 0x7a5236, p.x, 1.2, p.z, front ? { mat: { transparent: true, opacity: 0.6 } } : null));
-          if (front) parts.push(box(alongX ? 1 : 0.22, 0.12, alongX ? 0.22 : 1, 0x555555, p.x, 1.1, p.z));
+          bt.add(th.wall, p.x, 2.7, p.z, 1, 0.6, 1);
+          const glassDoor = b.ch === 'D';
+          parts.push(box(sx, 2.4, sz, glassDoor ? 0x7fc4e8 : 0x7a5236, p.x, 1.2, p.z, glassDoor ? { mat: { transparent: true, opacity: 0.6 } } : null));
+          if (glassDoor) parts.push(box(ax ? 1 : 0.22, 0.12, ax ? 0.22 : 1, 0x555555, p.x, 1.1, p.z));
         }
       });
       parts.forEach(m => { m.userData.y0 = m.position.y; worldG.add(m); });
@@ -213,42 +273,61 @@
     });
     winCells = [];
     w.barriers.forEach(b => { if (b.kind === 'window') b.cells.forEach(([x, z]) => { const p = cw(0, x, z); winCells.push({ x: p.x, z: p.z, b: b.idx }); }); });
-    // 招牌
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 0.9), new THREE.MeshBasicMaterial({ map: textTexture(Z.t('sign.store'), { bg: '#1f8f5a', color: '#ffffff', w: 1024, h: 112, size: 76 }) }));
-    const front = cw(0, 0, B.z1).z + 0.52;
-    sign.position.set((c0.x + c1.x) / 2, 2.6, front); worldG.add(sign);
-    // 二樓（半透明，看得到一樓裡面）
-    const glassy = { transparent: true, opacity: 0.32, depthWrite: false };
-    const slab = box(c1.x - c0.x + 1, 0.2, c1.z - c0.z + 1, 0xcfc8b8, (c0.x + c1.x) / 2, FH - 0.1, (c0.z + c1.z) / 2, { mat: glassy, noShadow: true });
-    slab.receiveShadow = false; worldG.add(slab);
+    // 二樓（室內上方半透明，看得到一樓；瞭望台、露台不透明）
     for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
-      if (w.k[1][z * W + x] !== Z.K.WALL) continue;
-      const p = cw(1, x, z);
-      worldG.add(box(1, 2.6, 1, 0xf2ead8, p.x, FH + 1.3, p.z, { mat: { transparent: true, opacity: 0.28, depthWrite: false }, noShadow: true }));
+      const v = k1[z * W + x], p = cw(1, x, z); if (v === K.VOID) continue;
+      const overInside = k0[z * W + x] === K.FLOOR;
+      if (v === K.FLOOR || v === K.LOW || v === K.GLASS || v === K.WALL) bt.add(0xcfc8b8, p.x, FH - 0.1, p.z, 1, 0.2, 1, overInside ? glass : { noShadow: true });
+      if (v === K.WALL) bt.add(th.wall, p.x, FH + 1.3, p.z, 1, 2.6, 1, { glass: 0.28, noShadow: true });
+      else if (v === K.GLASS) {
+        const ax = [K.WALL, K.GLASS].includes(at1(x - 1, z)) || [K.WALL, K.GLASS].includes(at1(x + 1, z));
+        bt.add(th.wall, p.x, FH + 0.45, p.z, 1, 0.9, 1, { glass: 0.28, noShadow: true }); bt.add(th.wall, p.x, FH + 2.35, p.z, 1, 0.5, 1, { glass: 0.28, noShadow: true });
+        bt.add(0x9fd3ff, p.x, FH + 1.5, p.z, ax ? 1 : 0.12, 1.2, ax ? 0.12 : 1, { glass: 0.35, noShadow: true });
+      } else if (v === K.LOW) bt.add(0x777c84, p.x, FH + 0.5, p.z, 1, 0.9, 1, { glass: 0.55, noShadow: true });
+      else if (v === K.FLOOR) // 地板邊緣靠空中 → 欄杆
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => { if (at1(x + dx, z + dz) !== K.VOID) return; bt.add(0x666a70, p.x + dx * 0.45, FH + 1.0, p.z + dz * 0.45, dz ? 1 : 0.08, 0.08, dx ? 1 : 0.08, { noShadow: true }); bt.add(0x666a70, p.x + dx * 0.45, FH + 0.5, p.z + dz * 0.45, 0.06, 1, 0.06, { noShadow: true }); });
     }
-    // 陽台欄杆
-    const bz = cw(1, 0, 21).z + 0.45, bx0 = cw(1, 14, 0).x - 0.5, bx1 = cw(1, 21, 0).x + 0.5;
-    worldG.add(box(bx1 - bx0, 0.08, 0.08, 0x666a70, (bx0 + bx1) / 2, FH + 1.0, bz));
-    for (let x = bx0; x <= bx1 + 0.01; x += 0.5) worldG.add(box(0.05, 1, 0.05, 0x666a70, x, FH + 0.5, bz, { noShadow: true }));
-    // 樓梯
-    const sa = cw(0, ...Z.STAIRS.a.slice(1));
-    for (let s = 0; s < 6; s++) worldG.add(box(0.9, 0.5, 0.16, 0x9a7a5a, sa.x, 0.25 + s * 0.5, sa.z + 0.4 - s * 0.16));
+    // 樓梯：從一樓那格往二樓那格的方向爬
+    w.links.forEach(([a, b]) => {
+      const A = Z.unIdx(a), Bq = Z.unIdx(b), pa = cw(0, A.x, A.z);
+      let dx = Bq.x - A.x, dz = Bq.z - A.z; const d = Math.hypot(dx, dz); if (d) { dx /= d; dz /= d; } else { dx = 0; dz = -1; }
+      for (let s = 0; s < 6; s++) bt.add(0x9a7a5a, pa.x - dx * 0.4 + dx * s * 0.16, 0.25 + s * 0.5, pa.z - dz * 0.4 + dz * s * 0.16, Math.abs(dz) > 0.5 ? 0.9 : 0.16, 0.5, Math.abs(dz) > 0.5 ? 0.16 : 0.9);
+    });
+    batchMeshes = bt.build(worldG);
+    // 招牌：掛在最大那扇大門的外側
+    const main = w.barriers.filter(b => b.ch === 'D').sort((a, b) => b.cells.length - a.cells.length || Math.max(...b.cells.map(c => c[1])) - Math.max(...a.cells.map(c => c[1])))[0];
+    if (main) {
+      const cx = main.cells.reduce((s, c) => s + c[0], 0) / main.cells.length, cz = main.cells.reduce((s, c) => s + c[1], 0) / main.cells.length;
+      const [fx, fz] = main.cells[0];
+      const out = [[0, 1], [0, -1], [1, 0], [-1, 0]].find(([dx, dz]) => at0(fx + dx, fz + dz) === K.GROUND) || [0, 1];
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(6, 0.8), new THREE.MeshBasicMaterial({ map: textTexture(Z.t(`sign.${li}`), { bg: '#' + th.s1.toString(16).padStart(6, '0'), color: '#ffffff', w: 1024, h: 136, size: 80 }) }));
+      const p = Z.cellToWorld(0, cx, cz);
+      sign.position.set(p.x + out[0] * 0.53, 3.15, p.z + out[1] * 0.53); sign.rotation.y = Math.atan2(out[0], out[1]);
+      worldG.add(sign);
+    }
   };
-  // 外牆被炸：裂開（變暗＋裂痕）→ 破洞（變成碎石堆）
+  R.setSun = s => { sun = s; };
+  // 回到巢穴：霧、陰影、鏡頭範圍恢復預設
+  R.resetEnv = function () {
+    scene.fog.near = 55; scene.fog.far = 110; R.panLimit = 20; R.maxDist = 70;
+    if (sun) { Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 26, bottom: -26, far: 90 }); sun.shadow.camera.updateProjectionMatrix(); }
+  };
+  // 牆被炸：裂開（變暗）→ 破洞（碎石堆）；矮牆被炸掉（沙包碎片）
   function syncWalls(w) {
     for (const [i, m] of wallMeshes) {
       const st = w.k[0][i] !== Z.K.WALL ? 2 : w.wallHit[i] ? 1 : 0;
       if (st === m.state) continue;
       m.state = st;
-      if (st === 1) {
-        m.parts[0].material = mat(0xa39b8c);
-        [[-0.2, 1.9, 0.5], [0.15, 1.2, -0.6], [-0.05, 0.6, 0.4]].forEach(([o, y, r]) => {
-          [-0.51, 0.51].forEach(f => { const c = box(0.06, 0.7, 0.06, 0x2a2622, 0, y, 0, { noShadow: true }); c.rotation.z = r; c.position.x = m.p.x + o; c.position.z = m.p.z + f; worldG.add(c); m.parts.push(c); const c2 = box(0.06, 0.7, 0.06, 0x2a2622, m.p.x + f, y, m.p.z + o, { noShadow: true }); c2.rotation.x = r; worldG.add(c2); m.parts.push(c2); });
-        });
-      } else if (st === 2) {
-        m.parts.forEach(o => { o.visible = false; });
+      if (st === 1) m.refs.forEach(r => tintInst(r, 0x9a948a));
+      else if (st === 2) {
+        m.refs.forEach(hideInst);
         for (let k = 0; k < 6; k++) worldG.add(box(Z.rnd(0.25, 0.45), Z.rnd(0.15, 0.3), Z.rnd(0.25, 0.45), k % 2 ? 0xc9c1b0 : 0x8f887a, m.p.x + Z.rnd(-0.4, 0.4), 0.1, m.p.z + Z.rnd(-0.4, 0.4)));
       }
+    }
+    for (const [i, m] of lowMeshes) {
+      if (w.k[0][i] === Z.K.LOW) continue;
+      m.refs.forEach(hideInst); lowMeshes.delete(i);
+      for (let k = 0; k < 4; k++) worldG.add(box(Z.rnd(0.3, 0.5), 0.18, Z.rnd(0.25, 0.4), 0xa89a72, m.p.x + Z.rnd(-0.35, 0.35), 0.09, m.p.z + Z.rnd(-0.35, 0.35)));
     }
   }
   // 門窗狀態（血條、被打晃動、破掉）
@@ -416,6 +495,9 @@
     } else if (e.kind === 'smash') {
       for (let i = 0; i < 10; i++) debris(e.x, 1.2, e.z, i % 2 ? 0x6a6e76 : 0xffd34d);
       R.shake = 0.3;
+    } else if (e.kind === 'low') {
+      const p = cw(0, e.x, e.z);
+      for (let i = 0; i < 6; i++) debris(p.x, 0.6, p.z, 0xa89a72);
     } else if (e.kind === 'wall') {
       const p = cw(0, e.x, e.z);
       for (let i = 0; i < (e.broken ? 12 : 5); i++) debris(p.x, 1.5, p.z, i % 3 ? 0xd8d0c0 : 0x8f887a);
@@ -465,8 +547,8 @@
     markG.clear(); markers = [];
     const ring = (color, r) => { const m = new THREE.Mesh(new THREE.RingGeometry(r * 0.75, r, 32), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, side: THREE.DoubleSide })); m.rotation.x = -Math.PI / 2; m.position.y = 0.1; return m; };
     const list = [];
-    plan.waves.forEach((v, i) => { if (v.gx != null) list.push({ id: i, gx: v.gx, gz: v.gz, color: WAVE_COLORS[i % WAVE_COLORS.length], flag: String(i + 1), text: `${i + 1}. ${Z.zn(v.type)}×${v.count}・${v.delay}s`, r: 1.6 }); });
-    if (plan.king && plan.king.on && plan.king.gx != null) list.push({ id: 'king', gx: plan.king.gx, gz: plan.king.gz, color: 0xd070ff, flag: Z.t('flag.king'), text: `${Z.t('flag.kingLabel')}・${plan.king.delay}s`, r: 2 });
+    plan.waves.forEach((v, i) => { if (v.gx != null) list.push({ id: i, gx: v.gx, gz: v.gz, color: WAVE_COLORS[i % WAVE_COLORS.length], flag: String(i + 1), text: `${i + 1}. ${Z.zn(v.type)}×${v.count}`, r: 1.6 }); });
+    if (plan.king && plan.king.on && plan.king.gx != null) list.push({ id: 'king', gx: plan.king.gx, gz: plan.king.gz, color: 0xd070ff, flag: Z.t('flag.king'), text: Z.t('flag.kingLabel'), r: 2 });
     // 同一格的旗子錯開，才拖得到每一支
     const same = {};
     list.forEach(m => {
@@ -475,12 +557,13 @@
       g.position.set(p.x, 0, p.z);
       const rg = ring(m.color, m.r); g.add(rg);
       const f = flagMesh(m.flag, m.color), a = (n - 1) * 1.3 + 0.6;
-      f.scale.setScalar(1.7);
+      const big = Math.max(1, Z.W / 40); f.scale.setScalar(1.7 * big); // 大地圖鏡頭比較遠，旗子跟著放大
       f.position.set(Math.cos(a) * (n > 1 ? 1.2 : 0), 0, Math.sin(a) * (n > 1 ? 1.2 : 0));
       f.traverse(o => { o.userData.mk = m.id; });
       g.add(f);
-      const l = label(m.text, '#' + m.color.toString(16).padStart(6, '0'), 1.1);
-      l.position.set(0, 4.6 + (n - 1) * 1.05, 0); g.add(l);
+      const l = label(m.text, '#' + m.color.toString(16).padStart(6, '0'), 1.1 * big);
+      l.position.set(0, (4.6 + (n - 1) * 1.05) * big, 0); g.add(l);
+      rg.scale.setScalar(big);
       markG.add(g);
       markers.push({ id: m.id, g, ring: rg, flag: f, color: m.color });
     });
@@ -499,6 +582,13 @@
     markers.forEach(m => { const d = Math.hypot(m.g.position.x - g.x, m.g.position.z - g.z); if (d < bd) { bd = d; best = m.id; } });
     return best;
   }
+  // 旗面在螢幕上的位置（測試用）
+  R.flagScreen = function (id) {
+    const m = markers.find(x => x.id === id); if (!m) return null;
+    m.g.updateMatrixWorld(true);
+    const p = new THREE.Vector3(); m.flag.userData.cloth.getWorldPosition(p);
+    return R.project(p.x, p.y, p.z);
+  };
   function dragMarker(id, g) {
     const m = markers.find(x => x.id === id); if (!m || !g) return null;
     const c = Z.worldToCell(g.x, g.z), ok = Z.spawnOK(c.x, c.z);

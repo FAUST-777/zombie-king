@@ -19,3 +19,9 @@
 - 改完繁中跑 `tools/make-zh-cn.sh` 重新產生 `lang/zh-CN.js`（不要手改）；英文要自己補。
 - 戰況日誌存 key＋參數，顯示時才翻譯。
 - 背景音樂在 `js/bgm.js`，全部程式合成、不要放音檔。
+
+## 關卡地圖
+- 關卡在 `js/data.js` 的 `Z.LEVELS`，用文字 stamps 拼（字元說明在 `js/world.js` 開頭）；槍手直接寫數字（1~7＝槍種）。
+- 改完地圖跑一次檢查：每列長度一致、`Z.buildWorld` 後的出生區（`w.spawn`）夠大、`Z.spawnPresets` 有合理的點。
+- 平衡用「參考軍隊」模擬（開發紀錄第 4 輪有表），每關約 70~100% 勝率；`armor`／`fire` 是主要旋鈕。
+- 距離場一定要用 Float64Array（Float32 會讓尋路漏格又超慢）。

@@ -4,7 +4,7 @@ window.Z = window.Z || {}; Z.I18N = Z.I18N || {};
 Z.I18N['zh-TW'] = {
   'title': '殭屍之王',
   'top.flesh': '血肉', 'top.army': '軍團 {n} 隻', 'top.lair': '巢穴整備', 'top.settings': '設定',
-  'common.flesh': '{n} 血肉', 'common.sec': '{n} 秒', 'common.delete': '刪除', 'common.close': '關閉', 'common.sep': '、',
+  'common.flesh': '{n} 血肉', 'common.delete': '刪除', 'common.close': '關閉', 'common.sep': '、',
 
   // 殭屍
   'zt.walker.name': '行屍', 'zt.walker.desc': '基本款，便宜耐打，數量就是力量',
@@ -33,8 +33,8 @@ Z.I18N['zh-TW'] = {
   'lv.0.name': '社區便利商店', 'lv.0.desc': '3 個拿手槍的店員守著，門窗都很普通。',
   'lv.1.name': '加油站便利店', 'lv.1.desc': '店長拿霰彈槍守後門，陽台有步槍，門窗加固過。',
   'lv.2.name': '警察駐守便利店', 'lv.2.desc': '警察進駐（穿防彈背心，很難感染）：陽台狙擊、衝鋒槍守前窗，門窗很硬。',
-  'bar.frontDoor': '大門', 'bar.backDoor': '後門', 'bar.winF1': '前窗 A', 'bar.winF2': '前窗 B', 'bar.winL': '左窗', 'bar.winR': '右窗', 'bar.winB1': '後窗 A', 'bar.winB2': '後窗 B',
-  'sign.store': '24H 便利商店',
+ 
+ 
 
   // 分頁
   'tab.lair': '巢穴建設', 'tab.army': '殭屍軍團', 'tab.gacha': '召喚', 'tab.king': '殭屍王', 'tab.levels': '進攻據點',
@@ -52,16 +52,16 @@ Z.I18N['zh-TW'] = {
   'king.feed': '餵食血肉（{c} 血肉 → +{xp} XP）',
   'king.title': '殭屍王職業', 'king.note': '殭屍王可以一起出征：點地面指揮牠去咬人、拆門、或衝前面扛子彈。倒下也不會死，下次照樣出征。等級所有職業共用。',
   'levels.title': '人類據點', 'levels.done': '已攻陷', 'levels.locked': '未解鎖', 'levels.go': '部署進攻',
-  'levels.info': '槍手：{guns}｜平民 {civ}｜門窗強度 ×{bar}｜槍手抵抗 ×{armor}｜獎勵 {reward} 血肉',
+  'levels.info': '槍手：{guns}｜平民 {civ}｜門窗強度 ×{bar}｜槍手抵抗 ×{armor}｜火力 ×{fire}｜獎勵 {reward} 血肉',
   'levels.stats': '戰績：出征 {r} 次、攻陷 {w} 次、累計感染 {c} 人', 'levels.reset': '重新開始（清掉存檔）', 'levels.resetSure': '確定要清掉存檔？',
 
   // 部署
-  'dep.wave': '第 {n} 波', 'dep.have': '{name}（有 {n}）', 'dep.count': '數量', 'dep.delay': '出發',
+  'dep.wave': '第 {n} 波', 'dep.have': '{name}（有 {n}）', 'dep.count': '數量',
   'dep.placing': '請點地圖上的綠色區域…', 'dep.placeFirst': '點我，再點地圖設定出生位置', 'dep.dragFlag': '出生位置：拖曳地圖上的 {n} 號旗子（或點這裡再點地圖）',
   'dep.balcony': '陽台', 'dep.floor2': '二樓', 'dep.floor1': '一樓',
   'gun.weapon': '槍械', 'gun.dmg': '傷害', 'gun.mag': '彈夾', 'gun.reload': '換彈', 'gun.acc': '命中', 'gun.jam': '卡彈', 'gun.range': '射程',
-  'dep.bldNote': '平民 {civ} 人｜大門、後門、6 扇窗、二樓陽台。窗戶擋路但擋不住視線，噴吐屍可以隔窗感染；牆壁可以被爆破屍炸開。',
-  'dep.waves': '進攻波次', 'dep.wavesNote': '每一波：種類、數量、出發時間、出生位置（角度）。<b>直接拖曳地圖上的旗子</b>就能換位置；紅色虛線內太靠近建築，不能出生。',
+  'dep.bldNote': '槍手 {guns} 人＋平民 {civ} 人｜時間限制 {time} 秒。窗戶、鐵門、矮牆擋路但擋不住視線，噴吐屍可以隔著感染；爆破屍能炸開門窗、矮牆和牆壁。紅色格子不能出生。',
+  'dep.waves': '進攻波次', 'dep.wavesNote': '每一波：種類、數量、出生位置（角度）。設定好後<b>全軍同時出動</b>。直接拖曳地圖上的旗子就能換位置；只能放在綠色格子。',
   'dep.noWave': '還沒有波次。', 'dep.add': '＋ 新增一波', 'dep.auto': '預設戰術', 'dep.used': '已派出：{s}',
   'dep.king': '殭屍王：{name}（Lv{lv}）', 'dep.kingOn': '一起出征', 'dep.kingPlace': '設定出生位置', 'dep.kingDrag': '出生位置：拖曳「王」字旗（或點這裡再點地圖）',
   'dep.kingNote': '戰鬥中點地面，就能指揮殭屍王走過去。', 'dep.go': '開始進攻！', 'dep.back': '返回巢穴',
@@ -69,13 +69,13 @@ Z.I18N['zh-TW'] = {
 
   // 戰鬥
   'bt.title': '進攻 {lv}', 'bt.pause': '暫停', 'bt.retreat': '撤退', 'bt.retreatSure': '確定撤退？', 'bt.waves': '波次', 'bt.log': '戰況',
-  'bt.kingHp': '殭屍王 HP {hp}／{max}。點地面指揮移動。', 'bt.kingDown': '殭屍王倒下了。', 'bt.kingSoon': '殭屍王 {s} 秒後出征。', 'bt.noKing': '這場沒帶殭屍王。',
-  'bt.out': '出動', 'bt.noWave': '沒有波次', 'bt.humans': '人類守軍（平民 {n}）', 'bt.allGunTurned': '槍手全部感染了！',
+  'bt.kingHp': '殭屍王 HP {hp}／{max}。點地面指揮移動。', 'bt.kingDown': '殭屍王倒下了。', 'bt.noKing': '這場沒帶殭屍王。',
+  'bt.noWave': '沒有波次', 'bt.humans': '人類守軍（平民 {n}）', 'bt.allGunTurned': '槍手全部感染了！',
   'st.reload': '換彈中', 'st.jam': '卡彈！', 'st.turn': '感染中',
   'hud.time': '時間', 'hud.humans': '人類', 'hud.zombies': '殭屍', 'hud.conv': '轉化',
   'log.start': '進攻 {lv}！', 'log.gunTurn': '{name}被感染了！', 'log.civTurn': '一位店員／客人被感染了！', 'log.barBreak': '{bar}被{by}打破了！',
   'log.wallHole': '牆壁被炸出 {n} 格大洞！', 'log.wallCrack': '牆壁被炸裂了（再炸一次就破）', 'log.jam': '{name} 卡彈了！', 'log.kingDown': '殭屍王倒下了！',
-  'log.wave': '第 {n} 波：{type} ×{c} 出動', 'log.kingOut': '{king}親自出征！', 'log.win': '據點淪陷！全員感染！', 'log.lose': '進攻失敗（{why}）',
+  'log.kingOut': '{king}親自出征！', 'log.win': '據點淪陷！全員感染！', 'log.lose': '進攻失敗（{why}）',
   'why.dead': '殭屍全滅', 'why.time': '時間到', 'why.retreat': '撤退',
   // 結算
   'res.win': '據點淪陷！', 'res.lose': '進攻失敗', 'res.winNote': '所有人類都變成殭屍了', 'res.time': '用時 {s} 秒',
@@ -85,7 +85,7 @@ Z.I18N['zh-TW'] = {
   'hint.lair': '拖曳旋轉・滾輪縮放・點建地選設施', 'hint.deploy': '按住旗子拖曳＝移動出生位置・拖曳空白處旋轉・滾輪縮放', 'hint.battle': '拖曳旋轉・右鍵／Shift 拖曳平移・滾輪縮放・點地面指揮殭屍王',
   'toast.needWave': '至少要一波有數量、有出生位置', 'toast.needPos': '有波次還沒設定出生位置', 'toast.gacha': '召喚到：{s}', 'toast.buy': '吸收了 1 隻{name}',
   'toast.lairUp': '{name} 升到 Lv{lv}', 'toast.lairBuilt': '{name} 蓋好了！', 'toast.job': '{n} 隻行屍轉職成{name}！', 'toast.feed': '殭屍王吃飽了：+{xp} XP', 'toast.kingUp': '殭屍王升到 Lv{lv}！',
-  'toast.dragFlag': '拖曳地圖上的旗子調整出生位置', 'toast.badDrop': '太靠近建築（紅色虛線內）或超出地圖，旗子放回原位', 'toast.badPos': '太靠近建築（紅色虛線內）或超出地圖',
+  'toast.dragFlag': '拖曳地圖上的旗子調整出生位置', 'toast.badDrop': '這裡不能出生（紅色格子：太靠近建築、在圍牆裡或超出地圖），旗子放回原位', 'toast.badPos': '這裡不能出生（紅色格子：太靠近建築、在圍牆裡或超出地圖）',
   'toast.kingGo': '殭屍王，前進！', 'toast.kingNotYet': '殭屍王還沒出征', 'toast.kingAbsent': '殭屍王不在場上', 'toast.reset': '重新開始',
   'toast.secretOk': '神秘力量湧現：血肉 +{n}！', 'toast.secretBad': '密碼不對…',
   // 設定
@@ -95,4 +95,32 @@ Z.I18N['zh-TW'] = {
   'set.secret': '神秘模式', 'set.secretPh': '輸入密碼', 'set.secretOk': '確定',
   'set.credits': '版權資訊', 'set.creditsBody': '3D 引擎 three.js r159（MIT 授權，© three.js authors）。角色、場景、音樂都是程式即時產生的原創內容，沒有使用外部素材。',
   'bgm.lair': '巢穴低語', 'bgm.deploy': '屍群集結', 'bgm.battle': '屍潮來襲',
+  'wp.lmg.name': 'P98 機槍',
+  'wp.hmg.name': 'M248 重機槍',
+  'gun.count': '人數',
+  'dep.floorSplit': '一樓 {a}／二樓 {b}',
+  'log.allOut': '全軍出動！共 {n} 隻殭屍',
+  'log.lowBreak': '矮牆被炸開 {n} 格！',
+  'bar.D': '大門',
+  'bar.d': '門',
+  'bar.w': '窗戶',
+  'bar.G': '鐵門',
+  'lv.3.name': '社區診所',
+  'lv.3.desc': '兩層樓的診所：一樓看診間有內門隔開，二樓病房窗戶多，頂樓露台架了 P98 機槍。',
+  'lv.4.name': '小學校舍',
+  'lv.4.desc': 'L 型教室大樓＋圍起來的操場（鐵門）。操場裡有警衛亭和沙包機槍陣地，要靠遠程或爆破。',
+  'lv.5.name': '購物中心',
+  'lv.5.desc': '超大兩層商場：三個入口、一堆店面櫥窗和內門，二樓繞著中庭挑空，守軍從上面往下打。',
+  'lv.6.name': '警察局',
+  'lv.6.desc': '圍牆大院前後兩道鐵門，四座瞭望台（狙擊、M248 重機槍）、沙包陣地，警察穿防彈背心很難感染。',
+  'lv.7.name': '軍事基地',
+  'lv.7.desc': '最終關：大圍牆兩道鐵門、兩棟營房、兩層指揮碉堡、四座瞭望台和沙包陣地，火力全開。',
+  'sign.0': '24H 便利商店',
+  'sign.1': '加油站 24H',
+  'sign.2': '24H 便利商店',
+  'sign.3': '社區診所',
+  'sign.4': '市立小學',
+  'sign.5': '購物中心',
+  'sign.6': '警察局',
+  'sign.7': '指揮中心',
 };

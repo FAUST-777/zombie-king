@@ -46,36 +46,68 @@
     const lv = Z.LEVELS[levelIdx], w = Z.buildWorld(lv);
     const B = {
       lv, levelIdx, w, mods: Z.mods(save), wallBonus: save.lair.bombshop || 0, t: 0, zombies: [], humans: [], proj: [], fx: [], log: [],
-      waves: plan.waves.map((v, i) => Object.assign({ spawned: false, n: i + 1 }, v)).filter(v => v.count > 0 && v.gx != null),
-      kingPlan: plan.king && plan.king.on && plan.king.gx != null ? Object.assign({ spawned: false }, plan.king) : null,
+      // 設定完全軍同時出動（不再有出發秒數）
+      waves: plan.waves.map((v, i) => Object.assign({ spawned: false, n: i + 1 }, v, { delay: 0 })).filter(v => v.count > 0 && v.gx != null),
+      kingPlan: plan.king && plan.king.on && plan.king.gx != null ? Object.assign({ spawned: false }, plan.king, { delay: 0 }) : null,
       kingCls: save.king, kingLv: save.kingLv || 1, kingConv: 0, conv: 0, killed: {}, used: {}, fields: {}, fieldT: 0, result: null, kingOrder: null,
     };
-    lv.gunners.forEach(([wp, post], n) => {
-      const [l, x, z] = Z.POSTS[post], p = Z.cellToWorld(l, x, z), W = Z.WEAPONS[wp];
+    B.timeLimit = lv.time || Z.TIME_LIMIT;
+    // 槍手：地圖上的數字
+    w.posts.forEach(({ wp, l, x, z }, n) => {
+      const p = Z.cellToWorld(l, x, z), W = Z.WEAPONS[wp];
       B.humans.push({ r: 0.22, id: uid++, kind: 'gunner', nameP: { w: { k: `wp.${wp}.name` }, n: n + 1 }, weapon: wp, l, x: p.x, z: p.z, resist: Z.HUMAN_RESIST.gunner * (lv.armor || 1), maxResist: Z.HUMAN_RESIST.gunner * (lv.armor || 1), mag: W.mag, cd: Z.rnd(0, 0.6), reload: 0, jam: 0, face: 0, anim: 0 });
     });
-    const used = new Set(Object.values(Z.POSTS).map(p => p.join(',')));
+    // 平民：隨機站在一樓室內地板（不站槍手、樓梯的位置）
+    const used = new Set(w.posts.map(p => `${p.l},${p.x},${p.z}`));
     const free = [];
-    for (let z = Z.BLD.z0 + 1; z < Z.BLD.z1; z++) for (let x = Z.BLD.x0 + 1; x < Z.BLD.x1; x++) if (Z.standable(w, 0, x, z) && !used.has(`0,${x},${z}`)) free.push([x, z]);
-    for (let i = 0; i < lv.civ; i++) {
+    for (let z = 0; z < w.W; z++) for (let x = 0; x < w.W; x++) if (w.k[0][z * w.W + x] === Z.K.FLOOR && w.ch[0][z * w.W + x] === ',' && !used.has(`0,${x},${z}`)) free.push([x, z]);
+    for (let i = 0; i < lv.civ && free.length; i++) {
       const [x, z] = free.splice(Math.floor(Math.random() * free.length), 1)[0], p = Z.cellToWorld(0, x, z);
       B.humans.push({ r: 0.22, id: uid++, kind: 'civ', l: 0, x: p.x, z: p.z, resist: Z.HUMAN_RESIST.civ, maxResist: Z.HUMAN_RESIST.civ, face: Z.rnd(0, 6), anim: 0, think: 0, tx: p.x, tz: p.z });
     }
     B.totalHumans = B.humans.length;
+    refreshReach(B);
     log(B, 'log.start', { lv: { k: `lv.${levelIdx}.name` } }, 'big');
     return B;
   };
 
   // ---- 距離場 ----
+  // 從出生區走得到哪些格子（門窗算走得到；矮牆、牆被炸開後要重算）
+  function refreshReach(B) {
+    const w = B.w, src = [];
+    for (let j = 0; j < w.W * w.W; j++) if (w.spawn[j]) src.push(j);
+    B.reach = Z.field(w, src);
+  }
+  const reachable = (B, h) => { const c = cellOf(h); return isFinite(B.reach[Z.idx(c.l, c.x, c.z)]); };
   function cellOf(a) { const c = Z.worldToCell(a.x, a.z); return { l: a.l, x: c.x, z: c.z }; }
   function refreshFields(B) {
     const w = B.w, alive = B.humans.filter(h => !h.turning);
-    B.fields.human = Z.field(w, alive.map(h => { const c = cellOf(h); return Z.idx(c.l, c.x, c.z); }));
+    const hs = alive.map(h => { const c = cellOf(h); return Z.idx(c.l, c.x, c.z); });
+    B.fields.human = Z.field(w, hs);
+    // 人類躲在矮牆後面、或站在沒樓梯的瞭望台（走不到）時：殭屍至少走到附近（噴吐屍就能從那裡吐）
+    //   瞭望台上的人 → 目標改成台子周圍 2~3 格、頭上沒遮蔽的地面（站正下方會被台子擋住視線）
+    const near = hs.slice();
+    alive.forEach(h => {
+      if (h.l !== 1 || reachable(B, h)) return;
+      const c = cellOf(h);
+      for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
+        const x = c.x + dx, z = c.z + dz;
+        if (Math.max(Math.abs(dx), Math.abs(dz)) < 2 || !Z.inMap(x, z) || w.k[1][z * w.W + x] !== Z.K.VOID || !Z.standable(w, 0, x, z)) continue;
+        near.push(Z.idx(0, x, z));
+      }
+    });
+    B.fields.near = Z.field(w, near, { lowPass: true });
     // 爆破屍目標：門（最好炸）＞窗＞炸過一次的牆（補第二炸）＞完好的牆（要兩隻）
     // 門窗都破了就不炸牆，直接衝去人群自爆
     const src = [];
     w.barriers.forEach(b => { if (b.hp > 0) b.cells.forEach(([x, z]) => src.push([Z.idx(0, x, z), b.kind === 'door' ? 0 : 3])); });
     if (src.length) w.walls.forEach(([x, z]) => { if (w.k[0][z * Z.W + x] === Z.K.WALL) src.push([Z.idx(0, x, z), w.wallHit[z * Z.W + x] ? 0 : 9]); });
+    // 矮牆（沙包）：只炸「走不到的人類」旁邊 2 格內的矮牆，一炸就開
+    alive.forEach(h => {
+      if (h.l !== 0 || reachable(B, h)) return;
+      const c = cellOf(h);
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const x = c.x + dx, z = c.z + dz; if (Z.inMap(x, z) && w.k[0][z * w.W + x] === Z.K.LOW) src.push([Z.idx(0, x, z), 4]); }
+    });
     B.fields.door = src.length ? Z.field(w, src) : null;
     // 破牆者：一樣往人類走，但完好的門窗對牠來說很便宜（打一下就破），會直接破門抄近路
     B.fields.bar = B.kingCls === 'breaker' ? Z.field(w, alive.map(h => { const c = cellOf(h); return Z.idx(c.l, c.x, c.z); }), { cheapBar: true }) : null;
@@ -101,7 +133,11 @@
     }
   }
   // 跨樓層時用比較高那層的網格判斷（二樓外面是空氣）
-  const losAB = (w, a, b) => Z.los(w, Math.max(a.l, b.l), a.x, a.z, b.x, b.z);
+  // 跨樓層：用高的那層網格判斷；低的那個人頭上如果是樓板（不是空中），就被樓板擋住
+  const losAB = (w, a, b) => {
+    if (a.l !== b.l) { const lo = a.l < b.l ? a : b, c = Z.worldToCell(lo.x, lo.z); if (Z.inMap(c.x, c.z) && w.k[1][c.z * w.W + c.x] !== Z.K.VOID) return false; }
+    return Z.los(w, Math.max(a.l, b.l), a.x, a.z, b.x, b.z);
+  };
   const dist3 = (a, b) => Math.hypot(a.x - b.x, (a.l - b.l) * Z.FLOOR_H, a.z - b.z);
   function nearestHuman(B, z, maxD, sameLevel) {
     let best = null, bd = maxD;
@@ -124,7 +160,7 @@
   }
   function breakBarrier(B, b, by) {
     b.hp = 0;
-    log(B, 'log.barBreak', { bar: { k: `bar.${b.id}` }, by }, 'big');
+    log(B, 'log.barBreak', { bar: { k: `bar.${b.ch}` }, by }, 'big');
     fx(B, { kind: 'break', bar: b.idx, t: 0 });
   }
   function explode(B, z) {
@@ -150,8 +186,20 @@
         if (w.wallHit[i] >= Z.WALL_HITS) { w.k[0][i] = Z.K.FLOOR; w.rubble[i] = 1; broke++; fx(B, { kind: 'wall', x: cx, z: cz, broken: true, t: 0 }); }
         else { cracked++; fx(B, { kind: 'wall', x: cx, z: cz, broken: false, t: 0 }); }
       });
-      if (broke) { log(B, 'log.wallHole', { n: broke }, 'big'); B.fieldT = 0; }
+      // 矮牆／沙包：一炸就開
+      const lr = Math.max(1.5, R * 0.6);
+      let lows = 0;
+      for (let cz = Math.floor(z.z + w.W / 2 - lr); cz <= z.z + w.W / 2 + lr; cz++) for (let cx = Math.floor(z.x + w.W / 2 - lr); cx <= z.x + w.W / 2 + lr; cx++) {
+        if (!Z.inMap(cx, cz) || w.k[0][cz * w.W + cx] !== Z.K.LOW) continue;
+        const p = Z.cellToWorld(0, cx, cz);
+        if (Math.hypot(p.x - z.x, p.z - z.z) > lr) continue;
+        w.k[0][cz * w.W + cx] = Z.K.GROUND; w.rubble[cz * w.W + cx] = 2; lows++;
+        fx(B, { kind: 'low', x: cx, z: cz, t: 0 });
+      }
+      if (lows) log(B, 'log.lowBreak', { n: lows }, 'big');
+      if (broke) log(B, 'log.wallHole', { n: broke }, 'big');
       else if (cracked) log(B, 'log.wallCrack');
+      if (broke || lows) { B.fieldT = 0; refreshReach(B); }
     }
     B.humans.forEach(h => { if (dist3(h, z) <= R) hurtHuman(B, h, 70); });
     z.hp = 0; z.dead = 'used';
@@ -199,6 +247,8 @@
     if (!field) { z.state = 'idle'; return; }
     const c = cellOf(z);
     if (!Z.inMap(c.x, c.z)) { z.x *= 0.98; z.z *= 0.98; return; }
+    // 走不到任何人類（都躲在矮牆後面）→ 擠到矮牆邊
+    if (field === B.fields.human && !isFinite(field[Z.idx(c.l, c.x, c.z)]) && B.fields.near) field = B.fields.near;
     const n = Z.nextStep(w, field, c.l, c.x, c.z);
     if (n < 0) {
       if (z.isKing && B.kingOrder) { B.kingOrder = null; }
@@ -304,7 +354,7 @@
       const hit = Math.random() < W.acc * (1 - 0.35 * bd / W.range);
       const ty = tgt.l * Z.FLOOR_H + 1.0;
       if (hit) {
-        tgt.hp -= W.dmg;
+        tgt.hp -= W.dmg * (B.lv.fire || 1); // 關卡火力加成（越後面的守軍越精銳）
         fx(B, { kind: 'shot', x0: h.x, y0: h.l * Z.FLOOR_H + 1.15, z0: h.z, x1: tgt.x + Z.rnd(-0.15, 0.15), y1: ty + Z.rnd(-0.3, 0.3), z1: tgt.z + Z.rnd(-0.15, 0.15), hit: true, t: 0 });
         if (tgt.hp <= 0 && !tgt.dead) {
           tgt.dead = 'killed';
@@ -345,9 +395,10 @@
   Bt.step = function (B, dt) {
     if (B.result) return;
     B.t += dt;
-    // 出兵
+    // 出兵（全軍同時）
+    if (!B.allOut) { B.allOut = true; log(B, 'log.allOut', { n: B.waves.reduce((a, v) => a + v.count, 0) }, 'big'); }
     B.waves.forEach(v => {
-      if (!v.spawned && B.t >= v.delay) { v.spawned = true; spawnAround(B, v.type, v.gx, v.gz, v.count); log(B, 'log.wave', { n: v.n, type: { k: `zt.${v.type}.name` }, c: v.count }); }
+      if (!v.spawned && B.t >= v.delay) { v.spawned = true; spawnAround(B, v.type, v.gx, v.gz, v.count); }
     });
     if (B.kingPlan && !B.kingPlan.spawned && B.t >= B.kingPlan.delay) {
       B.kingPlan.spawned = true;
@@ -390,7 +441,7 @@
     const pending = B.waves.some(v => !v.spawned) || (B.kingPlan && !B.kingPlan.spawned);
     if (!B.humans.length) finish(B, true);
     else if (!alive && !pending) finish(B, false, 'why.dead');
-    else if (B.t >= Z.TIME_LIMIT) finish(B, false, 'why.time');
+    else if (B.t >= B.timeLimit) finish(B, false, 'why.time');
   };
 
   function finish(B, win, why) {

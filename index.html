@@ -8,6 +8,20 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<!-- 開場動畫：全白 → 慢慢變黑 → 白色 LOGO → 遊戲標題（每次載入都跑，點一下可跳過）；比照天空裂洞物語 -->
+<div id="splash" aria-hidden="true"><img src="assets/logo_w.png" alt="DOGGOD"><div id="splashTitle"><b>殭屍之王</b><small>ZOMBIE KING</small></div></div>
+<script>
+(function () {
+  var el = document.getElementById('splash'), done = false;
+  function end() {
+    if (done) return; done = true;
+    el.classList.add('out');
+    setTimeout(function () { el.remove(); }, 700);
+  }
+  setTimeout(end, 5600);
+  el.addEventListener('click', end);
+})();
+</script>
 <div id="app">
   <header class="top">
     <div class="brand" id="brand">殭屍之王 <small>ZOMBIE KING</small></div>
