@@ -46,12 +46,14 @@ window.Z = window.Z || {};
     sniper: { name: '狙擊槍', dmg: 320, rate: 1, mag: 1, reload: 4, acc: 0.92, jam: 0.01, range: 30, pellets: 1 },     // 一發一換彈
     lmg: { name: 'P98 機槍', dmg: 22, rate: 10, mag: 50, reload: 5, acc: 0.5, jam: 0.03, range: 16, pellets: 1 },
     rocket: { name: '火箭炮', dmg: 380, rate: 1, mag: 1, reload: 18, acc: 0.85, jam: 0.01, range: 24, pellets: 1, splash: 2.2 }, // 小範圍爆炸
-    ak87: { name: 'AK-87', dmg: 60, rate: 6, mag: 40, reload: 2, acc: 0.78, jam: 0.01, range: 18, pellets: 1 },            // 國防部長
+    ak87: { name: 'AK-87', dmg: 90, rate: 6, mag: 40, reload: 2, acc: 0.78, jam: 0.01, range: 18, pellets: 1 },            // 國防部長
     impshotgun: { name: '帝國散彈槍', dmg: 26, rate: 0.9, mag: 8, reload: 3.2, acc: 0.58, jam: 0.02, range: 9, pellets: 6 }, // 禁衛軍
+    barrett: { name: '巴雷特-87', dmg: 480, rate: 0.6, mag: 250, reload: 3, acc: 0.82, jam: 0.005, range: 26, pellets: 1 }, // 乳牛戰士：最強的槍（狙擊 320）+50%
     hmg: { name: 'M248 重機槍', dmg: 30, rate: 12, mag: 100, reload: 10, acc: 0.5, jam: 0.02, range: 20, pellets: 1 },
   };
   // 特殊人類（拿某些槍的就是特殊兵種）：抵抗力倍率、名字
-  Z.HUMAN_SPECIAL = { ak87: { resist: 5, name: 'boss.minister', boss: true }, impshotgun: { resist: 2.2, name: 'boss.guard', elite: true } };
+  // 第 10 輪：國防部長抵抗力 ×5→×10（血量兩倍）；乳牛戰士＝國防部長的 5 倍
+  Z.HUMAN_SPECIAL = { ak87: { resist: 10, name: 'boss.minister', boss: true }, impshotgun: { resist: 2.2, name: 'boss.guard', elite: true }, barrett: { resist: 50, name: 'boss.cow', boss: true, cow: true } };
   Z.FEAR = { reload: 2, jam: 1.5, move: 0.7 }; // 恐懼：換彈時間 ×2、卡彈率 ×1.5、移動 ×0.7
   Z.UNJAM = 1.8;           // 排除卡彈要幾秒
   Z.HUMAN_RESIST = { gunner: 220, civ: 110 }; // 人類抵抗力（被咬／被吐到 0 就變殭屍）
@@ -103,6 +105,43 @@ window.Z = window.Z || {};
   // 便利商店（12×8），三關共用外型、槍手不同
   const store = (x, z, f0, f1) => [S(x, z, f0), S(x, z, f1, 1)];
   const shift = (list, d) => list.map(s => Object.assign({}, s, { x: s.x + d, z: s.z + d }));
+  // 第 10 輪：隱藏乳牛關的大迷宮（固定亂數種子，每次長一樣）
+  //   21×21 格、走道寬 2、牆厚 1；正中間 7×7 格挖空成競技場，10 隻乳牛戰士圍成一圈；外圈四個入口、競技場四個出口互相錯開，另外多打通一些牆做成環路
+  function cowMaze() {
+    const N = 21, O = 9, Wd = O * 2 + N * 3 + 1, g = Array.from({ length: Wd }, () => new Array(Wd).fill('.'));
+    let seed = 20261114; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (let z = O; z <= O + N * 3; z++) for (let x = O; x <= O + N * 3; x++) g[z][x] = '#';
+    const C = 10, arena = (i, j) => Math.abs(i - C) <= 3 && Math.abs(j - C) <= 3;
+    const cell = (i, j) => { for (let a = 1; a <= 2; a++) for (let b = 1; b <= 2; b++) g[O + 3 * j + a][O + 3 * i + b] = '.'; };
+    const open = (i, j, di, dj) => { // 打通 (i,j) 往 (di,dj) 方向的牆
+      if (di) { const x = O + 3 * (i + (di > 0 ? 1 : 0)); for (let a = 1; a <= 2; a++) g[O + 3 * j + a][x] = '.'; }
+      else { const z = O + 3 * (j + (dj > 0 ? 1 : 0)); for (let b = 1; b <= 2; b++) g[z][O + 3 * i + b] = '.'; }
+    };
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) cell(i, j);
+    // 競技場整塊挖空
+    for (let z = O + 3 * (C - 3) + 1; z < O + 3 * (C + 4); z++) for (let x = O + 3 * (C - 3) + 1; x < O + 3 * (C + 4); x++) g[z][x] = '.';
+    // 深度優先挖迷宮（不含競技場）
+    const seen = Array.from({ length: N }, () => new Array(N).fill(false)), st = [[0, 0]]; seen[0][0] = true;
+    const D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (st.length) {
+      const [i, j] = st[st.length - 1];
+      const nb = D4.map(([di, dj]) => [i + di, j + dj, di, dj]).filter(([a, b]) => a >= 0 && b >= 0 && a < N && b < N && !seen[a][b] && !arena(a, b));
+      if (!nb.length) { st.pop(); continue; }
+      const [a, b, di, dj] = nb[Math.floor(rnd() * nb.length)];
+      open(i, j, di, dj); seen[a][b] = true; st.push([a, b]);
+    }
+    // 多打通 3% 的牆：有好幾條路（還是很繞）
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) D4.slice(0, 3).forEach(([di, dj]) => { if (di < 0) return; const a = i + di, b = j + dj; if (a < N && b < N && !arena(i, j) && !arena(a, b) && rnd() < 0.03) open(i, j, di, dj); });
+    // 競技場出口（錯開）
+    open(C - 1, C - 3, 0, -1); open(C + 3, C + 2, 1, 0); open(C + 2, C + 3, 0, 1); open(C - 3, C - 2, -1, 0);
+    // 外圈入口
+    open(3, 0, 0, -1); open(N - 1, 15, 1, 0); open(17, N - 1, 0, 1); open(0, 6, -1, 0);
+    // 乳牛戰士：競技場中央圍一圈
+    const cx = O + 3 * C + 1.5, cz = cx;
+    for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; g[Math.round(cz + Math.sin(a) * 5.5)][Math.round(cx + Math.cos(a) * 5.5)] = 'C'; }
+    return { size: Wd, rows: g.map(r => r.join('')) };
+  }
+  const COW = cowMaze();
   Z.LEVELS = [
     { // 1. 社區便利商店
       size: 36, bar: 1.0, armor: 1.0, civ: 5, reward: 120, time: 300,
@@ -405,6 +444,9 @@ window.Z = window.Z || {};
         nest(22, 47, 6), nest(54, 47, 8), nest(22, 24, 'E'), nest(54, 24, 'E'),
         S(24, 52, ['xx..xx']), S(46, 52, ['xx..xx']), S(2, 30, ['xx']), S(76, 46, ['x', 'x']),
       ] },
+    { // 10. 隱藏乳牛關（打贏國防部才出現）：超大迷宮，正中間 10 隻乳牛戰士拿巴雷特-87
+      size: COW.size, bar: 1.0, armor: 2.6, fire: 1.0, civ: 0, reward: 10000, time: 1200, hidden: true, spawnEdge: 7,
+      stamps: [S(0, 0, COW.rows), S(4, 4, ['T']), S(COW.size - 6, 5, ['T']), S(5, COW.size - 6, ['T']), S(COW.size - 5, COW.size - 5, ['T'])] },
   ];
 
   Z.DONATE_URL = 'https://www.paypal.com/paypalme/doge9687';

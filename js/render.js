@@ -195,6 +195,7 @@
     { wall: 0xc9d1dc, s1: 0x1f3a6b, s2: 0xffffff, f1: 0xd5dae2, f2: 0xc8ced8 }, // 警察局
     { wall: 0x8f9470, s1: 0x5a5f42, s2: 0x6f744f, f1: 0xa4a582, f2: 0x989a76 }, // 軍事基地
     { wall: 0xe8e2d2, s1: 0x8a1c2b, s2: 0xd8b04a, f1: 0xb8a888, f2: 0xa89878 }, // 國防部
+    { wall: 0x4f7a3a, s1: 0x6f9a4a, s2: 0x3f6a2e, f1: 0xb8c890, f2: 0xa8b880 }, // 隱藏乳牛關：綠籬迷宮
   ];
   let sun = null;
   R.buildLevel = function (w, opt) {
@@ -436,7 +437,16 @@
   const CIV_SHIRTS = [0xe85d75, 0x5aa9e6, 0xf2c94c, 0x9b7ede, 0x3ec1b8, 0xef7f4c];
   function makeHumanMesh(h) {
     let o;
-    if (h.boss) { // 國防部長：黑西裝紅領帶、勳章、比較大隻
+    if (h.cow) { // 第 10 輪：乳牛戰士——黑白花紋、牛角、粉紅鼻子、大把巴雷特
+      o = body(0xf4f2ec, 0xf4f2ec, 0x2a2a2a);
+      [[-0.14, 0.95, 0.16], [0.12, 0.75, 0.16], [0.18, 1.0, -0.16], [-0.1, 0.7, -0.16]].forEach(([x, y, z]) => o.g.add(box(0.16, 0.14, 0.02, 0x1a1a1a, x, y, z, { noShadow: true })));
+      o.g.add(box(0.2, 0.12, 0.08, 0xf2a0b0, 0, 1.27, 0.2));                                  // 鼻子
+      [-0.15, 0.15].forEach(x => { o.g.add(box(0.07, 0.16, 0.07, 0xe8dcc0, x, 1.58, 0)); o.g.add(box(0.14, 0.06, 0.06, 0x1a1a1a, x * 1.6, 1.42, 0)); }); // 牛角、耳朵
+      o.g.add(box(0.1, 0.1, 0.1, 0xd8b04a, 0, 1.08, 0.17));                                   // 牛鈴
+      o.g.scale.setScalar(1.45);
+      o.gun = box(0.1, 0.14, 1.15, 0x2a2a2a, 0, -0.5, 0.45); o.P.armR.add(o.gun); o.gun.add(box(1.6, 0.5, 0.08, 0x2a2a2a, 0, 0, 0.5));
+      o.P.armL.rotation.x = o.P.armR.rotation.x = -1.45;
+    } else if (h.boss) { // 國防部長：黑西裝紅領帶、勳章、比較大隻
       o = body(0xf1c9a0, 0x1a1c22, 0x1a1c22);
       o.g.add(box(0.08, 0.36, 0.02, 0xc0392b, 0, 0.9, 0.16));
       [-0.12, -0.04].forEach(x => o.g.add(box(0.06, 0.06, 0.02, 0xffd34d, x - 0.04, 1.02, 0.16)));

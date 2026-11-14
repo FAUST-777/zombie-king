@@ -351,5 +351,14 @@ Z.I18N['zh-CN'] = {
  "free.replay": "重看结局",
  "st.fall": "摔晕了！",
  "log.towerDown": "瞭望台被{by}拆倒了！台上的人摔下来！",
- "log.bagBreak": "沙包被{by}拆开了！"
+ "log.bagBreak": "沙包被{by}拆开了！",
+ "lv.9.name": "隐藏乳牛关",
+ "lv.9.desc": "打倒国防部长后出现的神秘牧场：一座超大绿篱迷宫，正中央的竞技场站著 10 只乳牛战士，人手一把巴雷特-87（弹夹 250 发）。每一只都比国防部长硬 5 倍。",
+ "sign.9": "乳牛牧场",
+ "wp.barrett.name": "巴雷特-87",
+ "boss.cow": "乳牛战士 {n}",
+ "log.cowTurn": "{name}被咬倒了！哞——",
+ "levels.hidden": "隐藏",
+ "res.hiddenUnlock": "隐藏关卡出现了：{lv}！",
+ "res.cowWin": "乳牛牧场沦陷！你是真正的僵尸之王。"
 };

@@ -205,4 +205,14 @@ Z.I18N['en'] = {
   'st.fall': 'Stunned!',
   'log.towerDown': '{by} toppled a watchtower! The people on top fell!',
   'log.bagBreak': '{by} tore open the sandbags!',
+  // 第 10 輪
+  'lv.9.name': 'Secret Cow Level',
+  'lv.9.desc': 'A mysterious ranch that appears after the Minister falls: a huge hedge maze with 10 Cow Warriors in the central arena, each carrying a Barrett-87 (250-round mag). Every one of them is 5× tougher than the Minister.',
+  'sign.9': 'Cow Ranch',
+  'wp.barrett.name': 'Barrett-87',
+  'boss.cow': 'Cow Warrior {n}',
+  'log.cowTurn': '{name} went down! Mooo—',
+  'levels.hidden': 'Secret',
+  'res.hiddenUnlock': 'A secret stage appeared: {lv}!',
+  'res.cowWin': 'The Cow Ranch has fallen! You are the true Zombie King.',
 };

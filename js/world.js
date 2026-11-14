@@ -3,7 +3,7 @@
 // 一樓字元：.地面  ,室內地板  #牆  =矮牆（擋路不擋視線）  ^樓梯（接二樓的 v）
 //           D大門  d門  w窗  G鐵門（同字元相連的格子算同一扇）
 //           S貨架 c櫃台 b床 t桌子 x車／箱子 p加油機 T樹 L瞭望台腳（都是障礙物）
-//           1~8 槍手（1手槍 2霰彈槍 3步槍 4衝鋒槍 5狙擊槍 6 P98機槍 7 M248重機槍 8火箭炮）、E 禁衛軍（帝國散彈槍）、M 國防部長（AK-87）
+//           1~8 槍手（1手槍 2霰彈槍 3步槍 4衝鋒槍 5狙擊槍 6 P98機槍 7 M248重機槍 8火箭炮）、E 禁衛軍（帝國散彈槍）、M 國防部長（AK-87）、C 乳牛戰士（巴雷特-87）
 //           旁邊是室內地板就站室內，否則站室外
 // 二樓字元：空白＝空中  ,地板  #牆  w玻璃窗（不能走、看得穿）  =欄杆／女兒牆  v樓梯  槍手同上
 // 瞭望台這種「下面是地面」的二樓地板，殭屍可以慢慢爬上去（攀爬連結）
@@ -14,7 +14,7 @@
   Z.W = W; Z.FLOOR_H = FLOOR_H;
   const VOID = 0, GROUND = 1, FLOOR = 2, WALL = 3, OBST = 4, BAR = 5, LOW = 6, GLASS = 7;
   Z.K = { VOID, GROUND, FLOOR, WALL, OBST, BAR, LOW, GLASS };
-  Z.GUN_DIGIT = { 1: 'pistol', 2: 'shotgun', 3: 'rifle', 4: 'smg', 5: 'sniper', 6: 'lmg', 7: 'hmg', 8: 'rocket', E: 'impshotgun', M: 'ak87' };
+  Z.GUN_DIGIT = { 1: 'pistol', 2: 'shotgun', 3: 'rifle', 4: 'smg', 5: 'sniper', 6: 'lmg', 7: 'hmg', 8: 'rocket', E: 'impshotgun', M: 'ak87', C: 'barrett' };
   const BAR_DEF = { D: { kind: 'door', hp: 900 }, d: { kind: 'door', hp: 650 }, w: { kind: 'window', hp: 240 }, G: { kind: 'gate', hp: 1400 } };
   const OBST_CH = 'ScbtxpTL';
 
@@ -131,7 +131,8 @@
       for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { const nx = x + dx, nz = z + dz; if (!Z.inMap(nx, nz)) continue; const n = nz * W + nx; if (dist[n] > dist[j] + 1) { dist[n] = dist[j] + 1; q.push(n); } }
     }
     const m = new Uint8Array(N);
-    for (let z = 1; z < W - 1; z++) for (let x = 1; x < W - 1; x++) { const j = z * W + x; m[j] = outside[j] && k0[j] === GROUND && dist[j] >= 4 ? 1 : 0; }
+    const edge = w.lv.spawnEdge || 0; // 第 10 輪：迷宮關（迷宮裡也算「外面」）只能出生在地圖外緣這一圈
+    for (let z = 1; z < W - 1; z++) for (let x = 1; x < W - 1; x++) { const j = z * W + x; m[j] = outside[j] && k0[j] === GROUND && dist[j] >= 4 && (!edge || Math.min(x, z, W - 1 - x, W - 1 - z) < edge) ? 1 : 0; }
     return m;
   }
   Z.spawnOK = (x, z, w) => { w = w || Z.lastWorld; return !!w && x >= 0 && z >= 0 && x < w.W && z < w.W && !!w.spawn[z * w.W + x]; };

@@ -56,7 +56,7 @@
     // 槍手：地圖上的數字
     w.posts.forEach(({ wp, l, x, z }, n) => {
       const p = Z.cellToWorld(l, x, z), W = Z.WEAPONS[wp], sp = Z.HUMAN_SPECIAL[wp], res = Z.HUMAN_RESIST.gunner * (lv.armor || 1) * (sp ? sp.resist : 1);
-      B.humans.push({ r: 0.22, id: uid++, kind: 'gunner', nameP: { w: { k: `wp.${wp}.name` }, n: n + 1 }, nameKey: sp ? sp.name : 'gun.name', boss: !!(sp && sp.boss), elite: !!(sp && sp.elite), weapon: wp, l, x: p.x, z: p.z, resist: res, maxResist: res, mag: W.mag, cd: Z.rnd(0, 0.6), reload: 0, jam: 0, face: 0, anim: 0 });
+      B.humans.push({ r: 0.22, id: uid++, kind: 'gunner', nameP: { w: { k: `wp.${wp}.name` }, n: n + 1 }, nameKey: sp ? sp.name : 'gun.name', boss: !!(sp && sp.boss), elite: !!(sp && sp.elite), cow: !!(sp && sp.cow), weapon: wp, l, x: p.x, z: p.z, resist: res, maxResist: res, mag: W.mag, cd: Z.rnd(0, 0.6), reload: 0, jam: 0, face: 0, anim: 0 });
     });
     // 平民：隨機站在一樓室內地板（不站槍手、樓梯的位置）
     const used = new Set(w.posts.map(p => `${p.l},${p.x},${p.z}`));
@@ -176,7 +176,8 @@
   function turnHuman(B, h, byKing) {
     h.turning = Z.TURN_TIME; h.resist = 0;
     if (byKing) B.kingConv++;
-    if (h.boss) log(B, 'log.bossTurn', null, 'big');
+    if (h.cow) log(B, 'log.cowTurn', { name: { k: h.nameKey, p: h.nameP } }, 'big');
+    else if (h.boss) log(B, 'log.bossTurn', null, 'big');
     else if (h.kind === 'gunner') log(B, 'log.gunTurn', { name: { k: h.nameKey, p: h.nameP } }, 'conv'); else log(B, 'log.civTurn', null, 'conv');
   }
   function hurtHuman(B, h, amount, byKing) {
@@ -620,7 +621,7 @@
     const convAlive = B.zombies.filter(z => z.hp > 0 && z.converted).length;
     const flesh = B.conv * 15 + (win ? B.lv.reward : 0);
     const kingWent = !!(B.kingPlan && B.kingPlan.spawned);
-    B.result = { win, why, ending: !!(win && B.lv.final), conv: B.conv, kingConv: B.kingConv, convAlive, survivors, flesh, time: B.t, kingWent };
+    B.result = { win, why, ending: !!(win && B.lv.final), hidden: !!B.lv.hidden, conv: B.conv, kingConv: B.kingConv, convAlive, survivors, flesh, time: B.t, kingWent };
     B.result.kingXp = kingWent ? Z.kingXpGain(B.result, B.levelIdx) : 0;
     if (win) log(B, 'log.win', null, 'big'); else log(B, 'log.lose', { why: { k: why } }, 'bad');
   }

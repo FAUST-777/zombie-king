@@ -144,8 +144,9 @@
     return `${S.free ? `<section class="card free"><h3>👑 ${t('free.title')}</h3><p class="muted">${t('free.note')}</p><button class="sm" data-ending>📖 ${t('free.replay')}</button></section>` : ''}
       <section class="card"><h3>${t('levels.title')}</h3>
       ${Z.LEVELS.map((lv, i) => {
+        if (lv.hidden && i >= S.unlocked) return '';   // 第 10 輪：隱藏關卡解鎖前不顯示
         const lock = i >= S.unlocked;
-        return `<div class="lvl ${lock ? 'lock' : ''}"><div><b>${i + 1}. ${Z.lvn(i)}</b>${i < S.unlocked - 1 ? `<span class="done">${t('levels.done')}</span>` : ''}<p class="muted">${t(`lv.${i}.desc`)}</p>
+        return `<div class="lvl ${lock ? 'lock' : ''}"><div><b>${i + 1}. ${Z.lvn(i)}</b>${i < S.unlocked - 1 || (lv.hidden && S.cowDone) ? `<span class="done">${t('levels.done')}</span>` : ''}${lv.hidden ? `<span class="hid">${t('levels.hidden')}</span>` : ''}<p class="muted">${t(`lv.${i}.desc`)}</p>
           <p class="muted">${t('levels.info', { guns: gunSummary(lv), civ: lv.civ, bar: lv.bar, armor: lv.armor, fire: lv.fire || 1, reward: lv.reward })}</p></div>
           <button class="primary" data-deploy="${i}" ${lock ? 'disabled' : ''}>${lock ? t('levels.locked') : t('levels.go')}</button></div>`;
       }).join('')}</section>
@@ -202,7 +203,7 @@
     const totalUsed = Z.ZORDER.map(x => `${Z.zn(x)} ${usedOf(p, x, -1)}/${S.army[x] || 0}`).join('・');
     // 槍手依槍種分組：幾把、在一樓／二樓
     const guns = {}; Z.levelGuns(lv).forEach(g => { const o = guns[g.wp] = guns[g.wp] || [0, 0]; o[g.f]++; });
-    const order = ['pistol', 'shotgun', 'smg', 'rifle', 'sniper', 'lmg', 'hmg'].filter(x => guns[x]);
+    const order = ['pistol', 'shotgun', 'smg', 'rifle', 'sniper', 'lmg', 'hmg', 'rocket', 'impshotgun', 'ak87', 'barrett'].filter(x => guns[x]);
     return `<section class="card"><h3>${Z.lvn(UI.level)}</h3><p class="muted">${t(`lv.${UI.level}.desc`)}</p>
         <div class="tbl"><table class="guns"><tr><th>${t('gun.weapon')}</th><th>${t('gun.count')}</th><th>${t('gun.dmg')}</th><th>${t('gun.mag')}</th><th>${t('gun.reload')}</th><th>${t('gun.acc')}</th><th>${t('gun.jam')}</th><th>${t('gun.range')}</th></tr>
         ${order.map(wp => { const W = Z.WEAPONS[wp], g = guns[wp]; return `<tr><td>${Z.wn(wp)}<small>${g[1] ? t('dep.floorSplit', { a: g[0], b: g[1] }) : ''}</small></td><td>×${g[0] + g[1]}</td><td>${Math.round(W.dmg * (lv.fire || 1))}${W.pellets > 1 ? '×' + W.pellets : ''}</td><td>${W.mag}</td><td>${W.reload}s</td><td>${Math.round(W.acc * 100)}%</td><td>${(W.jam * 100).toFixed(1)}%</td><td>${W.range}</td></tr>`; }).join('')}</table></div>
@@ -280,6 +281,7 @@
     S.flesh += r.flesh;
     S.stats.conv += r.conv;
     const up = r.kingXp ? addKingXp(r.kingXp) : 0;
+    if (r.win && r.hidden) S.cowDone = true;
     if (r.win) { S.stats.wins++; if (UI.level + 1 >= S.unlocked && S.unlocked < Z.LEVELS.length) S.unlocked = UI.level + 2; }
     // 第 9 輪：警察局（含）以後打贏，隨機送 3 隻 UIUX／PM／工程師殭屍
     const drop = {};
@@ -295,7 +297,8 @@
         <span>${t('res.surv')}</span><b>${surv}</b><span>${t('res.lost')}</span><b class="${lostList.length ? 'bad' : ''}">${lost}</b><span>${t('res.newWalker')}</span><b>${t('res.newWalkerN', { n: r.convAlive })}</b>${hatch ? `<span>${Z.ln('hatchery')}</span><b>${t('res.hatch', { n: hatch })}</b>` : ''}
         ${dropTxt ? `<span>${t('res.special')}</span><b class="good">${dropTxt}</b>` : ''}
         ${r.kingWent ? `<span>${t('res.kingXp')}</span><b class="good">+${r.kingXp} XP${up ? `　${t('res.kingUp', { lv: S.kingLv })}` : ''}</b>` : ''}</div>
-      ${r.win && UI.level + 1 < Z.LEVELS.length ? `<p class="good">${t('res.unlock', { lv: Z.lvn(UI.level + 1) })}</p>` : ''}
+      ${r.win && UI.level + 1 < Z.LEVELS.length ? `<p class="good">${t(Z.LEVELS[UI.level + 1].hidden ? 'res.hiddenUnlock' : 'res.unlock', { lv: Z.lvn(UI.level + 1) })}</p>` : ''}
+      ${r.win && r.hidden ? `<p class="good">🐄 ${t('res.cowWin')}</p>` : ''}
       ${r.ending ? `<button class="primary big" data-ending>📖 ${t('res.ending')}</button>` : ''}
       <div class="brow"><button class="primary" data-screen="lair">${t('res.toLair')}</button><button data-deploy="${UI.level}">${t('res.again')}</button></div>`;
     $('#modal').hidden = false;
@@ -654,6 +657,7 @@
   UI.debug = () => ({ S, B }); // 測試用
   function init() {
     S = load();
+    if (S.free && S.unlocked < Z.LEVELS.length) S.unlocked = Z.LEVELS.length; // 第 10 輪：已經打過國防部（自由模式）的存檔直接解鎖隱藏關
     const off = regen();   // 離線期間墓地長出來的
     document.documentElement.lang = Z.settings.lang;
     const st = $('#splashTitle'); if (st) st.innerHTML = `<b>${t('title')}</b><small>ZOMBIE KING</small>`;
