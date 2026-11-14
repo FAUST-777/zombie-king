@@ -48,7 +48,7 @@ window.Z = window.Z || {};
     rocket: { name: '火箭炮', dmg: 380, rate: 1, mag: 1, reload: 18, acc: 0.85, jam: 0.01, range: 24, pellets: 1, splash: 2.2 }, // 小範圍爆炸
     ak87: { name: 'AK-87', dmg: 90, rate: 6, mag: 40, reload: 2, acc: 0.78, jam: 0.01, range: 18, pellets: 1 },            // 國防部長
     impshotgun: { name: '帝國散彈槍', dmg: 26, rate: 0.9, mag: 8, reload: 3.2, acc: 0.58, jam: 0.02, range: 9, pellets: 6 }, // 禁衛軍
-    barrett: { name: '巴雷特-87', dmg: 480, rate: 8, mag: 250, reload: 3, acc: 0.82, jam: 0.005, range: 26, pellets: 1 }, // 乳牛戰士：最強的槍（狙擊 320）+50%
+    barrett: { name: '巴雷特-87', dmg: 480, rate: 0.6, mag: 250, reload: 3, acc: 0.82, jam: 0.005, range: 26, pellets: 1 }, // 乳牛戰士：最強的槍（狙擊 320）+50%
     hmg: { name: 'M248 重機槍', dmg: 30, rate: 12, mag: 100, reload: 10, acc: 0.5, jam: 0.02, range: 20, pellets: 1 },
   };
   // 特殊人類（拿某些槍的就是特殊兵種）：抵抗力倍率、名字

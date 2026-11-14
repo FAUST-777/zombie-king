@@ -207,7 +207,7 @@ Z.I18N['en'] = {
   'log.bagBreak': '{by} tore open the sandbags!',
   // 第 10 輪
   'lv.9.name': 'Secret Cow Level',
-  'lv.9.desc': 'A mysterious ranch that appears after the Minister falls: a huge maze of low hedges (they block movement, not bullets) with 10 Cow Warriors in the central arena, each carrying a Barrett-87 (250-round mag, SMG fire rate) that covers the whole maze. Every one of them is 5× tougher than the Minister and takes 30% less acid damage.',
+  'lv.9.desc': 'A mysterious ranch that appears after the Minister falls: a huge maze of low hedges (they block movement, not bullets) with 10 Cow Warriors in the central arena, each carrying a Barrett-87 (250-round mag) that covers the whole maze. Every one of them is 5× tougher than the Minister and takes 30% less acid damage.',
   'sign.9': 'Cow Ranch',
   'wp.barrett.name': 'Barrett-87',
   'boss.cow': 'Cow Warrior {n}',
