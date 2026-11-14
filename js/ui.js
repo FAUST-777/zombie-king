@@ -55,13 +55,15 @@
   }
   function factText() {
     const lv = S.lair.factory || 0; if (!lv) return '';
-    const left = Math.max(0, Math.ceil((S.factAt + Z.FACTORY.sec * 1000 - Date.now()) / 1000));
-    return t('top.factory', { n: lv * Z.FACTORY.perLv, t: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` });
+    return t('top.factory', { n: lv * Z.FACTORY.perLv });   // 第 15 輪：每秒產
   }
   function regenTick() {
     const got = factory();
-    if (got) { topbar(); if (UI.screen === 'lair' && !document.querySelector('#panel :focus')) renderPanel(); }
-    else { const fe = $('#fact'); if (fe) fe.textContent = factText(); }
+    if (got) { // 第 15 輪：每秒都會進帳 → 只更新血肉數字；巢穴面板每 5 秒才重畫一次（按鈕可不可以按），避免按到一半按鈕被換掉
+      const fl = $('#flesh'); if (fl) fl.textContent = S.flesh; else topbar();
+      UI.factPanelT = (UI.factPanelT || 0) + 1;
+      if (UI.factPanelT >= 5 && UI.screen === 'lair' && !document.querySelector('#panel :focus')) { UI.factPanelT = 0; renderPanel(); }
+    }
     const n = regen();
     if (n) { toast(t('toast.regen', { n }), 'good'); topbar(); if (UI.screen === 'lair') { refreshLair(); renderPanel(); } else if (UI.screen === 'deploy') renderPanel(); return; }
     const el = $('#regen'); if (el) el.textContent = regenText();
