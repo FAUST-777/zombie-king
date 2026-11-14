@@ -224,7 +224,6 @@ Z.I18N['zh-CN'] = {
  "set.musicNote": "音乐都是游戏里即时合成的原创曲，可以商用。第一次要先点一下画面才会出声。",
  "set.support": "支持作者",
  "set.supportNote": "喜欢这款游戏的话，欢迎抖内请作者喝杯咖啡，让僵尸王继续长大！",
- "set.ecpay": "绿界斗内（台湾）",
  "set.donate": "抖内作者",
  "set.secret": "神秘模式",
  "set.secretPh": "输入密码",

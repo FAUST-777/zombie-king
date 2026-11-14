@@ -393,7 +393,7 @@
         <p class="muted small">${t('set.musicNote')}${Z.BGM && Z.BGM.current() ? `　♪ ${t('bgm.' + Z.BGM.current())}` : ''}</p></div>
       <div class="sgroup"><div class="slabel">☕ ${t('set.support')}</div>
         <p class="muted small">${t('set.supportNote')}</p>
-        <a class="donate" href="${Z.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('set.donate')}</a> <a class="donate ecpay" href="${Z.ECPAY_URL}" target="_blank" rel="noopener noreferrer">💚 ${t('set.ecpay')}</a></div>
+        <a class="donate" href="${Z.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('set.donate')}</a></div>
       <div class="sgroup"><div class="slabel">💾 ${t('save.title')}</div>
         <p class="muted small">${t('save.note')}</p>
         <div class="brow"><button class="primary" data-savedl>⬇ ${t('save.download')}</button><button data-savecopy>📋 ${t('save.copy')}</button><button data-saveimp>📥 ${t('save.import')}</button></div></div>
@@ -454,7 +454,7 @@
   function onClick(e) {
     if (e.target.closest('[data-donatebox]') && Z.DONATE_URL) {
       modal(`<h2>${t('set.support')}</h2><p>${t('set.supportNote')}</p>
-        <div class="brow"><a class="donate" href="${Z.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('set.donate')}</a> <a class="donate ecpay" href="${Z.ECPAY_URL}" target="_blank" rel="noopener noreferrer">💚 ${t('set.ecpay')}</a><button data-closem>${t('common.close')}</button></div>`);
+        <div class="brow"><a class="donate" href="${Z.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('set.donate')}</a><button data-closem>${t('common.close')}</button></div>`);
       return;
     }
     if (e.target.closest('[data-closem]')) { closeModal(); return; }

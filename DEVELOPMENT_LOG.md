@@ -188,8 +188,3 @@
 - 上方資源列顯示「墓地 +1 行屍 m:ss」倒數；補到時跳 toast、刷新巢穴／整備畫面。軍團說明文字補上規則。
 - 文字 key：`top.regen`、`toast.regen`（zh-TW／en），zh-CN 重新轉換。
 **驗證**：puppeteer 注入「全滅、血肉 0、10 分鐘前離線」存檔 → 開啟後軍團 3 隻、toast「墓地爬出了 3 隻行屍！」、倒數 1:54，無 page error。
-
-## 第 9 輪：斗內加上綠界按鈕（2026-11-14，分支 claude/ecpay-donate）
-**需求**：「三個遊戲的斗內連結除了 PayPal 再加上綠界按鈕，連結是 https://p.ecpay.com.tw/350A072」
-**做法**：data.js 加 `ECPAY_URL`；所有 PayPal 斗內按鈕旁加綠色「綠界斗內」按鈕（設定頁＋點玩家名稱的斗內視窗）。
-**驗證**：puppeteer 點玩家名稱開斗內視窗，PayPal 與綠界兩個連結都在，無 page error。

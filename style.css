@@ -171,5 +171,3 @@ a.donate:hover { background: #d84a7e; }
 .tut { padding-left: 20px; line-height: 1.7; }
 .tut li { margin-bottom: 6px; }
 .pname { margin-left: 8px; font-size: 13px; padding: 2px 8px; border-radius: 6px; background: rgba(255,211,77,.15); color: #ffd34d; border: 1px solid rgba(255,211,77,.5); cursor: pointer; vertical-align: middle; }
-a.donate.ecpay { background: #00a651; margin-left: 6px; }
-a.donate.ecpay:hover { background: #12bf66; }

@@ -399,7 +399,6 @@ window.Z = window.Z || {};
   ];
 
   Z.DONATE_URL = 'https://www.paypal.com/paypalme/doge9687';
-  Z.ECPAY_URL = 'https://p.ecpay.com.tw/350A072'; // 綠界斗內（台灣信用卡／超商／ATM）
   Z.SECRET = { '7777777': 99999 };  // 神秘模式：密碼 → 血肉
 
   Z.START = { flesh: 150, army: { walker: 10, runner: 3, tank: 1, bomber: 2, spitter: 1 }, king: 'brute' };

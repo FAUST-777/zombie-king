@@ -93,7 +93,7 @@ Z.I18N['zh-TW'] = {
   // 設定
   'set.title': '系統設定', 'set.lang': '語言 Language', 'set.music': '背景音樂', 'set.musicOn': '開啟音樂',
   'set.musicNote': '音樂都是遊戲裡即時合成的原創曲，可以商用。第一次要先點一下畫面才會出聲。',
-  'set.support': '支持作者', 'set.supportNote': '喜歡這款遊戲的話，歡迎抖內請作者喝杯咖啡，讓殭屍王繼續長大！', 'set.ecpay': '綠界斗內（台灣）', 'set.donate': '抖內作者',
+  'set.support': '支持作者', 'set.supportNote': '喜歡這款遊戲的話，歡迎抖內請作者喝杯咖啡，讓殭屍王繼續長大！', 'set.donate': '抖內作者',
   'set.secret': '神秘模式', 'set.secretPh': '輸入密碼', 'set.secretOk': '確定',
   'set.credits': '版權資訊', 'set.creditsBody': '3D 引擎 three.js r159（MIT 授權，© three.js authors）。角色、場景、音樂都是程式即時產生的原創內容，沒有使用外部素材。',
   'bgm.lair': '巢穴低語', 'bgm.deploy': '屍群集結', 'bgm.battle': '屍潮來襲',
