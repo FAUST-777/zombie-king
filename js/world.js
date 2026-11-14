@@ -94,7 +94,23 @@
       const j = z * W + x;
       if (k[1][j] === FLOOR && k[0][j] === GROUND) links.push([idx(0, x, z), idx(1, x, z), 14, Z.CLIMB_TIME || 3.5]);
     }
-    const w = { W, lv, ch, k, bar, barriers, links, walls, posts, wallHit: new Uint8Array(N), rubble: new Uint8Array(N) };
+    // 第 9 輪：瞭望台＝二樓格子連成一塊、底下不是室內／牆、而且有柱子 L；柱子被拆光整座塌
+    const towerOf = new Int16Array(N).fill(-1), seen = new Uint8Array(N), towers = [];
+    const hiOK = j => k[1][j] !== VOID && k[0][j] !== FLOOR && k[0][j] !== WALL && k[0][j] !== BAR;
+    for (let j0 = 0; j0 < N; j0++) {
+      if (seen[j0] || !hiOK(j0)) continue;
+      const cells = [], st = [j0]; seen[j0] = 1;
+      while (st.length) {
+        const j = st.pop(), x = j % W, z = (j - x) / W; cells.push(j);
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => { const nx = x + dx, nz = z + dz; if (!Z.inMap(nx, nz)) return; const n = nz * W + nx; if (!seen[n] && hiOK(n)) { seen[n] = 1; st.push(n); } });
+      }
+      const legs = cells.filter(j => ch[0][j] === 'L').map(j => [j % W, (j - j % W) / W]);
+      if (!legs.length) continue;
+      const hp = Math.round((Z.TOWER_HP || 1300) * lv.bar);
+      cells.forEach(j => { towerOf[j] = towers.length; });
+      towers.push({ idx: towers.length, cells, legs, hp, maxHp: hp });
+    }
+    const w = { W, lv, ch, k, bar, barriers, links, walls, posts, towers, towerOf, lowHp: new Float32Array(N), wallHit: new Uint8Array(N), rubble: new Uint8Array(N) };
     w.spawn = spawnMask(w);
     Z.lastWorld = w;
     return w;

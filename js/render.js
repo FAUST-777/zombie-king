@@ -59,7 +59,7 @@
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ depthTest: false, transparent: true })); s.scale.set(1.6, 0.4, 1); s.renderOrder = 11; s.visible = false; return s;
   }
   function getStatusTex(k) {
-    if (!statusTex[k]) statusTex[k] = textTexture(Z.t('st.' + k), { color: k === 'jam' || k === 'bit' ? '#ff5050' : k === 'turn' ? '#7dff7d' : k === 'fear' ? '#c9a0ff' : k === 'taunt' ? '#ff9a3a' : '#ffd34d', stroke: '#000', w: 256, h: 64, size: 44 });
+    if (!statusTex[k]) statusTex[k] = textTexture(Z.t('st.' + k), { color: k === 'jam' || k === 'bit' ? '#ff5050' : k === 'turn' ? '#7dff7d' : k === 'fear' ? '#c9a0ff' : k === 'taunt' || k === 'fall' ? '#ff9a3a' : '#ffd34d', stroke: '#000', w: 256, h: 64, size: 44 });
     return statusTex[k];
   }
 
@@ -157,7 +157,7 @@
 
   // ---------------- 地圖與建築（依文字地圖畫，大量方塊用 InstancedMesh）----------------
   const cw = (l, x, z) => Z.cellToWorld(l, x, z);
-  let winCells = [], lowMeshes = new Map(), batchMeshes = {};
+  let winCells = [], lowMeshes = new Map(), batchMeshes = {}, towerVis = [];   // towerVis：瞭望台 index → { refs, bar, pos, done }（第 9 輪）
   // 同色方塊合併成一個 InstancedMesh；回傳 {key,i} 方便之後隱藏／變色
   function Batch() {
     const groups = new Map();
@@ -199,7 +199,7 @@
   let sun = null;
   R.buildLevel = function (w, opt) {
     opt = opt || {};
-    worldG.clear(); barMeshes = []; wallMeshes = new Map(); lowMeshes = new Map();
+    worldG.clear(); barMeshes = []; wallMeshes = new Map(); lowMeshes = new Map(); towerVis = (w.towers || []).map(() => ({ refs: [], done: false }));
     const W = w.W, FH = Z.FLOOR_H, li = Math.max(0, Z.LEVELS.indexOf(w.lv)), th = THEMES[li] || THEMES[0];
     const K = Z.K, k0 = w.k[0], k1 = w.k[1], ch0 = w.ch[0];
     const at0 = (x, z) => (Z.inMap(x, z) ? k0[z * W + x] : K.GROUND), at1 = (x, z) => (Z.inMap(x, z) ? k1[z * W + x] : K.VOID);
@@ -243,7 +243,7 @@
         else if (c === 't') { bt.add(0x9a7a5a, p.x, 0.72, p.z, 0.95, 0.08, 0.8); bt.add(0x6a5a4a, p.x, 0.36, p.z, 0.8, 0.7, 0.6); }
         else if (c === 'p') { bt.add(0xd84a3a, p.x, 0.75, p.z, 0.6, 1.5, 0.5); bt.add(0x222222, p.x, 1.1, p.z + 0.26, 0.4, 0.3, 0.02, { noShadow: true }); }
         else if (c === 'T') { bt.add(0x5a4030, p.x, 0.9, p.z, 0.3, 1.8, 0.3); bt.add(0x3f7a3a, p.x, 2.3, p.z, 1.6, 1.4, 1.6); }
-        else if (c === 'L') bt.add(0x5a4a3a, p.x, FH / 2, p.z, 0.25, FH, 0.25);
+        else if (c === 'L') { const r = bt.add(0x5a4a3a, p.x, FH / 2, p.z, 0.25, FH, 0.25), ti = w.towerOf ? w.towerOf[j] : -1; if (ti >= 0) towerVis[ti].refs.push(r); }
         else { const col = [0xc0392b, 0x2f6fb0, 0xd8d8d8, 0x3a3f4a][(x * 3 + z) % 4]; bt.add(col, p.x, 0.5, p.z, 0.98, 0.7, 0.98); bt.add(0x223344, p.x, 1.0, p.z, 0.8, 0.4, 0.8); } // 車
       }
     }
@@ -277,16 +277,17 @@
     // 二樓（室內上方半透明，看得到一樓；瞭望台、露台不透明）
     for (let z = 0; z < W; z++) for (let x = 0; x < W; x++) {
       const v = k1[z * W + x], p = cw(1, x, z); if (v === K.VOID) continue;
+      const ti = w.towerOf ? w.towerOf[z * W + x] : -1, ta = (...q) => { const r = bt.add(...q); if (ti >= 0) towerVis[ti].refs.push(r); return r; }; // 瞭望台的方塊記下來，塌了要藏起來
       const overInside = k0[z * W + x] === K.FLOOR;
-      if (v === K.FLOOR || v === K.LOW || v === K.GLASS || v === K.WALL) bt.add(0xcfc8b8, p.x, FH - 0.1, p.z, 1, 0.2, 1, overInside ? glass : { noShadow: true });
-      if (v === K.WALL) bt.add(th.wall, p.x, FH + 1.3, p.z, 1, 2.6, 1, { glass: 0.28, noShadow: true });
+      if (v === K.FLOOR || v === K.LOW || v === K.GLASS || v === K.WALL) ta(0xcfc8b8, p.x, FH - 0.1, p.z, 1, 0.2, 1, overInside ? glass : { noShadow: true });
+      if (v === K.WALL) ta(th.wall, p.x, FH + 1.3, p.z, 1, 2.6, 1, { glass: 0.28, noShadow: true });
       else if (v === K.GLASS) {
         const ax = [K.WALL, K.GLASS].includes(at1(x - 1, z)) || [K.WALL, K.GLASS].includes(at1(x + 1, z));
-        bt.add(th.wall, p.x, FH + 0.45, p.z, 1, 0.9, 1, { glass: 0.28, noShadow: true }); bt.add(th.wall, p.x, FH + 2.35, p.z, 1, 0.5, 1, { glass: 0.28, noShadow: true });
-        bt.add(0x9fd3ff, p.x, FH + 1.5, p.z, ax ? 1 : 0.12, 1.2, ax ? 0.12 : 1, { glass: 0.35, noShadow: true });
-      } else if (v === K.LOW) bt.add(0x777c84, p.x, FH + 0.5, p.z, 1, 0.9, 1, { glass: 0.55, noShadow: true });
+        ta(th.wall, p.x, FH + 0.45, p.z, 1, 0.9, 1, { glass: 0.28, noShadow: true }); ta(th.wall, p.x, FH + 2.35, p.z, 1, 0.5, 1, { glass: 0.28, noShadow: true });
+        ta(0x9fd3ff, p.x, FH + 1.5, p.z, ax ? 1 : 0.12, 1.2, ax ? 0.12 : 1, { glass: 0.35, noShadow: true });
+      } else if (v === K.LOW) ta(0x777c84, p.x, FH + 0.5, p.z, 1, 0.9, 1, { glass: 0.55, noShadow: true });
       else if (v === K.FLOOR) // 地板邊緣靠空中 → 欄杆
-        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => { if (at1(x + dx, z + dz) !== K.VOID) return; bt.add(0x666a70, p.x + dx * 0.45, FH + 1.0, p.z + dz * 0.45, dz ? 1 : 0.08, 0.08, dx ? 1 : 0.08, { noShadow: true }); bt.add(0x666a70, p.x + dx * 0.45, FH + 0.5, p.z + dz * 0.45, 0.06, 1, 0.06, { noShadow: true }); });
+        [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => { if (at1(x + dx, z + dz) !== K.VOID) return; ta(0x666a70, p.x + dx * 0.45, FH + 1.0, p.z + dz * 0.45, dz ? 1 : 0.08, 0.08, dx ? 1 : 0.08, { noShadow: true }); ta(0x666a70, p.x + dx * 0.45, FH + 0.5, p.z + dz * 0.45, 0.06, 1, 0.06, { noShadow: true }); });
     }
     // 樓梯：從一樓那格往二樓那格的方向爬
     w.links.forEach(([a, b, , climb]) => {
@@ -296,6 +297,12 @@
       for (let s = 0; s < 6; s++) bt.add(0x9a7a5a, pa.x - dx * 0.4 + dx * s * 0.16, 0.25 + s * 0.5, pa.z - dz * 0.4 + dz * s * 0.16, Math.abs(dz) > 0.5 ? 0.9 : 0.16, 0.5, Math.abs(dz) > 0.5 ? 0.16 : 0.9);
     });
     batchMeshes = bt.build(worldG);
+    // 瞭望台耐久條（柱子被拆時才出現）
+    (w.towers || []).forEach((tw, i) => {
+      let sx = 0, sz = 0; tw.cells.forEach(j => { const q = cw(1, j % W, (j - j % W) / W); sx += q.x; sz += q.z; });
+      const bar = makeBar(0xff7a3a, 1.6); towerVis[i].bar = bar; towerVis[i].pos = { x: sx / tw.cells.length, z: sz / tw.cells.length };
+      bar.bg.position.set(towerVis[i].pos.x, FH + 2.6, towerVis[i].pos.z); bar.fg.position.copy(bar.bg.position); bar.bg.visible = bar.fg.visible = false; worldG.add(bar.bg, bar.fg);
+    });
     // 招牌：掛在最大那扇大門的外側
     const main = w.barriers.filter(b => b.ch === 'D').sort((a, b) => b.cells.length - a.cells.length || Math.max(...b.cells.map(c => c[1])) - Math.max(...a.cells.map(c => c[1])))[0];
     if (main) {
@@ -331,6 +338,20 @@
       m.refs.forEach(hideInst); lowMeshes.delete(i);
       for (let k = 0; k < 4; k++) worldG.add(box(Z.rnd(0.3, 0.5), 0.18, Z.rnd(0.25, 0.4), 0xa89a72, m.p.x + Z.rnd(-0.35, 0.35), 0.09, m.p.z + Z.rnd(-0.35, 0.35)));
     }
+  }
+  // 瞭望台：被拆時顯示耐久條；塌了就把台子藏起來、地上留碎片（第 9 輪）
+  function syncTowers(w) {
+    (w.towers || []).forEach((tw, i) => {
+      const v = towerVis[i]; if (!v || v.done) return;
+      if (tw.down) {
+        v.done = true; v.refs.forEach(hideInst); if (v.bar) v.bar.bg.visible = v.bar.fg.visible = false;
+        tw.cells.forEach(j => { const q = cw(0, j % w.W, (j - j % w.W) / w.W); for (let k = 0; k < 2; k++) worldG.add(box(Z.rnd(0.3, 0.8), 0.12, Z.rnd(0.2, 0.5), k ? 0xcfc8b8 : 0x5a4a3a, q.x + Z.rnd(-0.35, 0.35), 0.06, q.z + Z.rnd(-0.35, 0.35))); });
+        return;
+      }
+      const show = tw.hp < tw.maxHp; if (!v.bar) return;
+      v.bar.bg.visible = v.bar.fg.visible = show;
+      if (show) v.bar.set(Math.max(0, tw.hp / tw.maxHp), Z.FLOOR_H + 2.6);
+    });
   }
   // 門窗狀態（血條、被打晃動、破掉）
   function syncBarriers(w) {
@@ -504,7 +525,7 @@
         if (m.fall > 1.5) { unitG.remove(m.o.g, m.bar.bg, m.bar.fg); meshes.delete(id); }
       } else { unitG.remove(m.o.g, m.bar.bg, m.bar.fg, m.st); meshes.delete(id); }
     }
-    syncBarriers(B.w); syncWalls(B.w);
+    syncBarriers(B.w); syncWalls(B.w); syncTowers(B.w);
     // 新特效
     B.fx.forEach(e => spawnFx(B, e));
     B.fx.length = 0;
@@ -536,6 +557,10 @@
     } else if (e.kind === 'smash') {
       for (let i = 0; i < 10; i++) debris(e.x, 1.2, e.z, i % 2 ? 0x6a6e76 : 0xffd34d);
       R.shake = 0.3;
+    } else if (e.kind === 'tower') {
+      const v = towerVis[e.tw]; if (!v || !v.pos) return;
+      for (let i = 0; i < 24; i++) debris(v.pos.x + Z.rnd(-1, 1), Z.FLOOR_H, v.pos.z + Z.rnd(-1, 1), i % 3 ? 0xcfc8b8 : 0x5a4a3a);
+      R.shake = 0.6;
     } else if (e.kind === 'low') {
       const p = cw(0, e.x, e.z);
       for (let i = 0; i < 6; i++) debris(p.x, 0.6, p.z, 0xa89a72);

@@ -171,3 +171,6 @@ a.donate:hover { background: #d84a7e; }
 .tut { padding-left: 20px; line-height: 1.7; }
 .tut li { margin-bottom: 6px; }
 .pname { margin-left: 8px; font-size: 13px; padding: 2px 8px; border-radius: 6px; background: rgba(255,211,77,.15); color: #ffd34d; border: 1px solid rgba(255,211,77,.5); cursor: pointer; vertical-align: middle; }
+
+/* 第 9 輪：自由模式卡片 */
+.card.free { border-color: #ffd34d; box-shadow: 0 0 0 2px rgba(255, 211, 77, .35) inset; }

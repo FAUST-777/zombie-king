@@ -13,9 +13,9 @@ window.Z = window.Z || {};
     bomber: { name: '爆破屍', hp: 280, speed: 2.3, bite: 10, barrier: 12, color: 0x8f8a45, cloth: 0x6b5a3a, scale: 1.05, cost: 60, weight: 10, blast: 750, blastR: 3, desc: '自動衝去炸門（沒門就炸窗），範圍爆炸也會傷人' },
     spitter: { name: '噴吐屍', hp: 255, speed: 1.5, bite: 10, barrier: 8, color: 0x5fb070, cloth: 0x4a5a3a, scale: 1.0, cost: 80, weight: 8, range: 9, spit: 35, spitCd: 2.5, desc: '遠距離吐感染酸液，可以隔著窗戶感染人類' },
     // ---- 特殊兵種（比較貴、召喚機率低、職訓局不能轉）----
-    uiux: { name: 'UIUX 美術屍', hp: 300, speed: 4.0, bite: 16, barrier: 8, color: 0xb59adf, cloth: 0x7a3fb0, scale: 0.92, cost: 120, weight: 3, dodge: 0.15, fear: 30, special: true, desc: '同狂奔屍但 HP +25%、15% 閃子彈；咬到的人陷入恐懼 30 秒（換彈 2 倍、卡彈 +50%、移動 -30%）' },
-    pm: { name: 'PM 殭屍', hp: 1500, speed: 2.6, bite: 26, barrier: 50, color: 0x7f9a62, cloth: 0xf2f2f2, scale: 1.45, cost: 180, weight: 2, taunt: 6, special: true, desc: '同肉盾屍但走很快，會發出挑釁：6 格內的槍手強制打 PM' },
-    engineer: { name: '工程師殭屍', hp: 322, speed: 2.3, bite: 10, barrier: 12, color: 0x9a9a5a, cloth: 0x2f5f8f, scale: 1.05, cost: 130, weight: 3, blast: 750, blastR: 3, dodge: 0.2, special: true, desc: '同爆破屍但 HP +15%、20% 閃子彈' },
+    uiux: { name: 'UIUX 美術屍', hp: 300, speed: 5.6, bite: 16, barrier: 8, color: 0xb59adf, cloth: 0x7a3fb0, scale: 0.92, cost: 120, weight: 3, dodge: 0.25, fear: 30, special: true, desc: '比狂奔屍快 40%、HP +25%、25% 閃子彈；咬到的人陷入恐懼 30 秒（換彈 2 倍、卡彈 +50%、移動 -30%）' },
+    pm: { name: 'PM 殭屍', hp: 1500, speed: 2.6, bite: 26, barrier: 50, color: 0x7f9a62, cloth: 0xf2f2f2, scale: 1.45, cost: 180, weight: 2, taunt: 6, dodge: 0.15, special: true, desc: '同肉盾屍但走很快、15% 閃子彈，會發出挑釁：6 格內的槍手強制打 PM' },
+    engineer: { name: '工程師殭屍', hp: 322, speed: 2.65, bite: 10, barrier: 12, color: 0x9a9a5a, cloth: 0x2f5f8f, scale: 1.05, cost: 130, weight: 3, blast: 750, blastR: 3, dodge: 0.2, special: true, desc: '同爆破屍但跑速 +15%、HP +15%、20% 閃子彈' },
   };
   Z.ZORDER = ['walker', 'runner', 'tank', 'bomber', 'spitter', 'uiux', 'pm', 'engineer'];
   // 被咬轉化的人類 → 行屍
@@ -58,6 +58,11 @@ window.Z = window.Z || {};
   Z.TURN_TIME = 1.2;       // 變身時間
   Z.CLIMB = 0.85;          // 翻破窗時的速度倍率
   Z.BODY_R = 0.22;         // 殭屍身體半徑（撞牆、擠門用）
+  // 第 9 輪：瞭望台（高台）
+  Z.CLIMB_TIME = 2.5;      // 爬上高台要幾秒（開始爬就不會被擠下來）
+  Z.TOWER_HP = 1300;       // 高台柱子的總耐久（×關卡門窗倍率）；近戰殭屍貼著柱子可以拆，拆光整座塌下來
+  Z.TOWER_FALL = { hurt: 0.3, stun: 3 }; // 塌下來：台上的人抵抗力 -30%、摔暈 3 秒（不能開槍）
+  Z.SANDBAG_HP = 320;      // 沙包（只限圍住人的那幾格）近戰也能慢慢拆（×關卡門窗倍率）
 
   // ---- 巢穴建設 ----
   Z.LAIR = {
@@ -68,8 +73,10 @@ window.Z = window.Z || {};
     acid: { name: '酸液池', desc: '噴吐屍（含劇毒屍王）射程 +0.8、感染力 +12%／級', max: 5, base: 70 },
     hatchery: { name: '孵化場', desc: '每次出征後，免費孵出 1 隻行屍／級', max: 5, base: 100 },
     jobcenter: { name: '職訓局', desc: '把行屍送去轉職：Lv1 狂奔屍、爆破屍／Lv2 噴吐屍／Lv3 肉盾屍／Lv4 學費 -30%', max: 4, base: 120 },
+    factory: { name: '血肉工廠', desc: '每分鐘自動產 1 血肉／級（離線也算，最多累積 12 小時）', max: 5, base: 100 }, // 第 9 輪
   };
-  Z.LAIR_ORDER = ['treadmill', 'gym', 'teeth', 'bombshop', 'acid', 'hatchery', 'jobcenter'];
+  Z.LAIR_ORDER = ['treadmill', 'gym', 'teeth', 'bombshop', 'acid', 'hatchery', 'jobcenter', 'factory'];
+  Z.FACTORY = { perLv: 1, sec: 60, capH: 12 };   // 血肉工廠：每 sec 秒產 perLv×等級 血肉，離線最多算 capH 小時
   // 職訓局：行屍轉職（要幾級才能轉）
   Z.JOBS = { runner: 1, bomber: 1, spitter: 2, tank: 3 };
   Z.JOB_FEE = { runner: 15, bomber: 30, spitter: 40, tank: 55 }; // 學費（Lv4 打 7 折）
@@ -91,6 +98,7 @@ window.Z = window.Z || {};
   const S = (x, z, rows, f) => ({ x, z, f: f || 0, rows });
   const ring = (w, h) => Array.from({ length: h }, (_, r) => (r === 0 || r === h - 1 ? '='.repeat(w) : '=' + ' '.repeat(w - 2) + '='));
   const nest = (x, z, d) => S(x, z, ['====', `=${d}.=`, '====']);            // 沙包掩體：圍起來，只能靠遠程或爆破
+  const bunker = (x, z) => S(x, z, ['=====', '=6.6=', '=====']);          // 機槍堡壘：沙包圍兩名 P98 機槍兵（第 9 輪）
   const tower = (x, z, d) => [S(x, z, ['L..L', '....', '....', 'L..L']), S(x, z, ['====', `=${d},=`, '=,,=', '===='], 1)]; // 瞭望台：沒有樓梯，只能靠遠程
   // 便利商店（12×8），三關共用外型、槍手不同
   const store = (x, z, f0, f1) => [S(x, z, f0), S(x, z, f1, 1)];
@@ -308,15 +316,15 @@ window.Z = window.Z || {};
         S(20, 31, ['x..x']), S(31, 31, ['x..x']), S(2, 30, ['xx']), S(49, 20, ['xx']),
       ] },
     { // 8. 軍事基地：大圍牆兩道鐵門、兩棟營房、兩層指揮碉堡、四座瞭望台、沙包陣地
-      size: 66, bar: 2.4, armor: 2.6, fire: 4.3, civ: 5, reward: 2500, time: 600,
+      size: 66, bar: 2.4, armor: 2.6, fire: 3.4, civ: 5, reward: 2500, time: 600,
       stamps: shift([
         S(5, 5, ring(50, 50)), S(29, 54, ['GG']), S(5, 29, ['G', 'G']),
         S(10, 12, [
           '####w###w###w###',
           '#,b,b,b,,b,b,b,#',
           'w,,,,,,,,,,,,,,w',
-          '#,,3,,,,,,,,4,,#',
-          '#,,,,,,,,,,,,,,#',
+          '#,,3,,4,,2,,4,,#',
+          '#,,2,,,,,,,,2,,#',
           'w,,,,,,,,,,,,,,w',
           '#,b,b,b,,b,b,b,#',
           '####w##DD##w####']),
@@ -324,8 +332,8 @@ window.Z = window.Z || {};
           '####w###w###w###',
           '#,b,b,b,,b,b,b,#',
           'w,,,,,,,,,,,,,,w',
-          '#,,6,,,,,,,,2,,#',
-          '#,,,,,,,,,,,,,,#',
+          '#,,6,,4,,4,,2,,#',
+          '#,,4,,,,,,,,2,,#',
           'w,,,,,,,,,,,,,,w',
           '#,b,b,b,,b,b,b,#',
           '####w##DD##w####']),
@@ -352,6 +360,7 @@ window.Z = window.Z || {};
           '=,,3,,8,,,3,,=',
           '=============='], 1),
         nest(14, 42, 6), nest(42, 42, 6), nest(20, 25, 3), S(37, 25, ['====', '=.3=', '====']),
+        bunker(26, 46), bunker(9, 33), bunker(47, 24),   // 第 9 輪：三座機槍堡壘
         ...tower(7, 7, 5), ...tower(49, 7, 5), ...tower(7, 49, 7), ...tower(49, 49, 7),
         S(14, 30, ['xx..xx']), S(40, 30, ['xx..xx']), S(-2, 20, ['xx']), S(59, 40, ['x', 'x']),
       ], 3) },
@@ -402,6 +411,7 @@ window.Z = window.Z || {};
   Z.SECRET = { '7777777': 99999 };  // 神秘模式：密碼 → 血肉
 
   Z.START = { flesh: 150, army: { walker: 10, runner: 3, tank: 1, bomber: 2, spitter: 1 }, king: 'brute' };
+  Z.SPECIAL_DROP = { from: 6, n: 3, pool: ['uiux', 'pm', 'engineer'] }; // 第 9 輪：警察局（含）以後每次打贏，隨機送 3 隻特殊殭屍
   Z.REGEN = { sec: 180, cap: 20 }; // 第 8 輪：墓地自然復甦，每 sec 秒長 1 隻行屍（離線也算），軍團少於 cap 才會長
   Z.TIME_LIMIT = 300; // 每場進攻最多幾秒（關卡有 time 就用關卡的）
 })();

@@ -105,6 +105,22 @@
       // 排隊等轉職的行屍
       for (let i = 0; i < Math.min(4, lv + 1); i++) { const zb = zombieProp('walker', -0.6 - i * 0.55, 0, 1.0 + i * 0.35, Math.PI * 0.8); zb.g.scale.multiplyScalar(0.85); g.add(zb.g); const ph = i; anims.push(() => { zb.P.head.rotation.z = Math.sin(t * 2 + ph) * 0.2; }); }
     },
+    factory(g, lv, h) { // 第 9 輪：血肉工廠（煙囪冒煙、輸送帶送肉塊）
+      g.add(h.box(2.6, 1.8, 1.6, 0x6a3a3a, -0.2, 0.9, -0.9)); g.add(h.box(2.8, 0.15, 1.8, 0x3a2222, -0.2, 1.88, -0.9));
+      g.add(h.box(0.45, 1.6 + lv * 0.25, 0.45, 0x4a2a2a, 0.75, 2.4 + lv * 0.12, -1.2));
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.45), new THREE.MeshBasicMaterial({ map: h.textTexture(Z.ln('factory'), { bg: '#5a1020', color: '#ffd0d0', w: 512, h: 128, size: 84 }) }));
+      sign.position.set(-0.2, 1.45, -0.09); g.add(sign);
+      g.add(h.box(3.4, 0.25, 0.6, 0x22252b, 0, 0.35, 0.9));
+      const chunks = [];
+      for (let i = 0; i < 2 + lv; i++) { const c = h.box(0.32, 0.22, 0.32, 0xb0303a, 0, 0.6, 0.9, { noShadow: true }); g.add(c); chunks.push(c); }
+      const smoke = [];
+      for (let i = 0; i < 4; i++) { const sm = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 6), new THREE.MeshBasicMaterial({ color: 0x8a6a6a, transparent: true, opacity: 0.5 })); g.add(sm); smoke.push(sm); }
+      const top = 3.2 + lv * 0.25;
+      anims.push(() => {
+        chunks.forEach((c, i) => { const k = ((t * 0.35 + i / chunks.length) % 1); c.position.x = -1.6 + k * 3.2; });
+        smoke.forEach((sm, i) => { const k = ((t * 0.4 + i / 4) % 1); sm.position.set(0.75 + k * 0.4, top + k * 2, -1.2); sm.scale.setScalar(0.6 + k * 1.2); sm.material.opacity = 0.5 * (1 - k); });
+      });
+    },
   };
   // 空地：圍起來的工地
   function emptyPlot(g, h) {

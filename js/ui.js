@@ -8,7 +8,7 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // ---------------- 存檔 ----------------
-  function newSave() { return { v: 1, name: '', flesh: Z.START.flesh, army: Object.assign({}, Z.START.army), lair: {}, king: Z.START.king, kingLv: 1, kingXp: 0, unlocked: 1, plans: {}, stats: { wins: 0, conv: 0, raids: 0 } }; }
+  function newSave() { return { v: 1, name: '', flesh: Z.START.flesh, army: Object.assign({}, Z.START.army), lair: {}, king: Z.START.king, kingLv: 1, kingXp: 0, unlocked: 1, plans: {}, savedPlans: {}, free: false, stats: { wins: 0, conv: 0, raids: 0 } }; }
   let noSave = false; // 匯入存檔、重新載入前停止自動存檔，免得被舊進度蓋回去
   function save() { if (noSave) return; try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 無痕模式 */ } }
   function load() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) return Object.assign(newSave(), s); } catch (e) { /* 壞檔 */ } return newSave(); }
@@ -42,7 +42,26 @@
     const left = Math.max(0, Math.ceil((S.regenAt + Z.REGEN.sec * 1000 - Date.now()) / 1000));
     return t('top.regen', { t: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` });
   }
+  // ---------------- 血肉工廠（第 9 輪）：每分鐘產 等級×1 血肉，離線最多算 12 小時 ----------------
+  function factory() {
+    const lv = S.lair.factory || 0, now = Date.now(), F = Z.FACTORY, ms = F.sec * 1000, cap = F.capH * 3600 * 1000;
+    if (!lv || !S.factAt) { S.factAt = now; return 0; }
+    const el = now - S.factAt, n = Math.floor(Math.min(el, cap) / ms);
+    if (n <= 0) return 0;
+    const got = n * F.perLv * lv;
+    S.flesh += got;
+    S.factAt = el > cap ? now : S.factAt + n * ms;
+    save(); return got;
+  }
+  function factText() {
+    const lv = S.lair.factory || 0; if (!lv) return '';
+    const left = Math.max(0, Math.ceil((S.factAt + Z.FACTORY.sec * 1000 - Date.now()) / 1000));
+    return t('top.factory', { n: lv * Z.FACTORY.perLv, t: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` });
+  }
   function regenTick() {
+    const got = factory();
+    if (got) { topbar(); if (UI.screen === 'lair' && !document.querySelector('#panel :focus')) renderPanel(); }
+    else { const fe = $('#fact'); if (fe) fe.textContent = factText(); }
     const n = regen();
     if (n) { toast(t('toast.regen', { n }), 'good'); topbar(); if (UI.screen === 'lair') { refreshLair(); renderPanel(); } else if (UI.screen === 'deploy') renderPanel(); return; }
     const el = $('#regen'); if (el) el.textContent = regenText();
@@ -53,7 +72,7 @@
     document.title = t('title');
     $('#brand').innerHTML = t('title') + (Z.settings.lang === 'en' ? '' : ' <small>ZOMBIE KING</small>')
       + (S.name ? `<button class="pname" data-donatebox title="${esc(t('set.support'))}">${esc(S.name)}</button>` : '');   // 第 7 輪：玩家名稱，點了開斗內
-    $('#res').innerHTML = `<span class="flesh">${t('top.flesh')} <b id="flesh">${S.flesh}</b></span><span>${t('top.army', { n: `<b id="armyCount">${armyTotal()}</b>` })}</span><span id="regen" class="muted">${regenText()}</span>`;
+    $('#res').innerHTML = `<span class="flesh">${t('top.flesh')} <b id="flesh">${S.flesh}</b></span><span>${t('top.army', { n: `<b id="armyCount">${armyTotal()}</b>` })}</span><span id="regen" class="muted">${regenText()}</span><span id="fact" class="muted">${factText()}</span>`;
     $('#btnLair').textContent = t('top.lair');
     $('#btnSet').textContent = '⚙ ' + t('top.settings');
     $('#btnLair').classList.toggle('on', UI.screen === 'lair');
@@ -122,7 +141,8 @@
     return Object.entries(c).map(([wp, n]) => `${Z.wn(wp)}×${n}`).join(t('common.sep'));
   }
   function levelsTab() {
-    return `<section class="card"><h3>${t('levels.title')}</h3>
+    return `${S.free ? `<section class="card free"><h3>👑 ${t('free.title')}</h3><p class="muted">${t('free.note')}</p><button class="sm" data-ending>📖 ${t('free.replay')}</button></section>` : ''}
+      <section class="card"><h3>${t('levels.title')}</h3>
       ${Z.LEVELS.map((lv, i) => {
         const lock = i >= S.unlocked;
         return `<div class="lvl ${lock ? 'lock' : ''}"><div><b>${i + 1}. ${Z.lvn(i)}</b>${i < S.unlocked - 1 ? `<span class="done">${t('levels.done')}</span>` : ''}<p class="muted">${t(`lv.${i}.desc`)}</p>
@@ -190,7 +210,9 @@
       <section class="card"><h3>${t('dep.waves')}</h3><p class="muted">${t('dep.wavesNote')}</p>
         <p class="tip">${t('dep.dragTip')}</p>
         ${waves || `<p class="muted">${t('dep.noWave')}</p>`}
-        <div class="brow"><button data-wadd>${t('dep.add')}</button><button data-wauto>${t('dep.auto')}</button></div>
+        <div class="brow"><button data-wadd>${t('dep.add')}</button><button data-wauto>${t('dep.auto')}</button><button class="danger" data-wclear ${p.waves.length ? '' : 'disabled'}>${t('dep.clear')}</button></div>
+        <div class="brow"><button data-wsave>💾 ${t('dep.save')}</button><button data-wload ${S.savedPlans && S.savedPlans[UI.level] ? '' : 'disabled'}>📂 ${t('dep.load')}</button></div>
+        <p class="muted small">${S.savedPlans && S.savedPlans[UI.level] ? t('dep.savedInfo', { n: S.savedPlans[UI.level].waves.length, c: S.savedPlans[UI.level].waves.reduce((a, v) => a + v.count, 0) }) : t('dep.saveNote')}</p>
         <p class="muted small">${t('dep.used', { s: totalUsed })}</p></section>
       <section class="card"><h3>${t('dep.king', { name: Z.kn(S.king), lv: S.kingLv })}</h3>
         <p class="muted">${t('dep.kingAlways')}</p>
@@ -259,6 +281,10 @@
     S.stats.conv += r.conv;
     const up = r.kingXp ? addKingXp(r.kingXp) : 0;
     if (r.win) { S.stats.wins++; if (UI.level + 1 >= S.unlocked && S.unlocked < Z.LEVELS.length) S.unlocked = UI.level + 2; }
+    // 第 9 輪：警察局（含）以後打贏，隨機送 3 隻 UIUX／PM／工程師殭屍
+    const drop = {};
+    if (r.win && UI.level >= Z.SPECIAL_DROP.from) for (let i = 0; i < Z.SPECIAL_DROP.n; i++) { const k = Z.pick(Z.SPECIAL_DROP.pool); drop[k] = (drop[k] || 0) + 1; S.army[k] = (S.army[k] || 0) + 1; }
+    const dropTxt = Object.entries(drop).map(([k, n]) => `${Z.zn(k)}×${n}`).join(t('common.sep'));
     save();
     const surv = Object.entries(r.survivors).map(([k, n]) => `${Z.zn(k)}×${n}`).join(t('common.sep')) || t('res.none');
     const lostList = Object.entries(UI.sent || {}).map(([k, n]) => [k, n - (r.survivors[k] || 0)]).filter(([, n]) => n > 0);
@@ -267,6 +293,7 @@
       <p class="muted">${r.win ? t('res.winNote') : t(r.why)}・${t('res.time', { s: Math.floor(r.time) })}</p>
       <div class="sum"><span>${t('res.conv')}</span><b>${t('res.people', { n: r.conv })}</b><span>${t('res.flesh')}</span><b class="good">+${r.flesh}</b>
         <span>${t('res.surv')}</span><b>${surv}</b><span>${t('res.lost')}</span><b class="${lostList.length ? 'bad' : ''}">${lost}</b><span>${t('res.newWalker')}</span><b>${t('res.newWalkerN', { n: r.convAlive })}</b>${hatch ? `<span>${Z.ln('hatchery')}</span><b>${t('res.hatch', { n: hatch })}</b>` : ''}
+        ${dropTxt ? `<span>${t('res.special')}</span><b class="good">${dropTxt}</b>` : ''}
         ${r.kingWent ? `<span>${t('res.kingXp')}</span><b class="good">+${r.kingXp} XP${up ? `　${t('res.kingUp', { lv: S.kingLv })}` : ''}</b>` : ''}</div>
       ${r.win && UI.level + 1 < Z.LEVELS.length ? `<p class="good">${t('res.unlock', { lv: Z.lvn(UI.level + 1) })}</p>` : ''}
       ${r.ending ? `<button class="primary big" data-ending>📖 ${t('res.ending')}</button>` : ''}
@@ -302,8 +329,8 @@
     const done = UI.nameDone; UI.nameDone = null; if (done) done();
   }
   // 劇情：一頁一段，可以跳過
-  function story(keys, done, title) {
-    UI.story = { keys, i: 0, done, title };
+  function story(keys, done, title, endKey) {
+    UI.story = { keys, i: 0, done, title, endKey };
     storyPage();
   }
   function storyPage() {
@@ -311,7 +338,7 @@
     modal(`<div class="story"><div class="pg">${st.i + 1} / ${st.keys.length}</div>
       <p class="line">${t(st.keys[st.i], { name: esc(S.name || '') })}</p>
       ${last && st.title ? `<p class="punch">${t(st.title, { name: esc(S.name || '') })}</p>` : ''}
-      <div class="brow">${last ? '' : `<button data-storyskip>${t('story.skip')}</button>`}<button class="primary" data-storynext>${last ? t(st.done ? 'story.start' : 'common.close') : t('story.next')}</button></div></div>`, true);
+      <div class="brow">${last ? '' : `<button data-storyskip>${t('story.skip')}</button>`}<button class="primary" data-storynext>${last ? t(st.endKey || (st.done ? 'story.start' : 'common.close')) : t('story.next')}</button></div></div>`, true);
   }
   function storyEnd() { const st = UI.story; UI.story = null; closeModal(); if (st && st.done) st.done(); }
 
@@ -469,7 +496,10 @@
     if ('storynext' in d) { if (UI.story.i >= UI.story.keys.length - 1) storyEnd(); else { UI.story.i++; storyPage(); } return; }
     if ('storyskip' in d) { UI.story.i = UI.story.keys.length - 1; storyPage(); return; }
     if ('replay' in d) { story(STORY, null, 'story.title'); return; }
-    if ('ending' in d) { story(ENDING, null, 'ending.title'); return; }
+    if ('ending' in d) { // 第 9 輪：看完結局回到巢穴，進入自由模式（可以繼續打、繼續建巢穴）
+      story(ENDING, () => { S.free = true; save(); $('#modal').hidden = true; goLair(); toast(t('toast.free'), 'good'); }, 'ending.title', 'ending.continue');
+      return;
+    }
     if ('set' in d) { settingsModal(); return; }
     if ('savedl' in d) { saveDownload(); return; }
     if ('savecopy' in d) { saveCopy(); return; }
@@ -497,7 +527,7 @@
       toast(t('toast.gacha', { s: got.join(t('common.sep')) }), 'good'); save(); refreshLair(); renderPanel(); return;
     }
     if (d.buy) { const c = Z.ZTYPES[d.buy].cost; if (S.flesh >= c) { S.flesh -= c; S.army[d.buy] = (S.army[d.buy] || 0) + 1; toast(t('toast.buy', { name: Z.zn(d.buy) }), 'good'); save(); refreshLair(); renderPanel(); } return; }
-    if (d.build) { const lv = S.lair[d.build] || 0, c = Z.lairCost(d.build, lv); if (S.flesh >= c && lv < Z.LAIR[d.build].max) { S.flesh -= c; S.lair[d.build] = lv + 1; UI.sel = d.build; toast(lv ? t('toast.lairUp', { name: Z.ln(d.build), lv: lv + 1 }) : t('toast.lairBuilt', { name: Z.ln(d.build) }), 'good'); save(); refreshLair(); renderPanel(); } return; }
+    if (d.build) { const lv = S.lair[d.build] || 0, c = Z.lairCost(d.build, lv); if (S.flesh >= c && lv < Z.LAIR[d.build].max) { if (d.build === 'factory') factory(); S.flesh -= c; S.lair[d.build] = lv + 1; UI.sel = d.build; toast(lv ? t('toast.lairUp', { name: Z.ln(d.build), lv: lv + 1 }) : t('toast.lairBuilt', { name: Z.ln(d.build) }), 'good'); save(); refreshLair(); renderPanel(); } return; }
     if (d.job) {
       const n = +d.n, lv = S.lair.jobcenter || 0, fee = Z.jobFee(d.job, lv) * n;
       if (lv >= Z.JOBS[d.job] && (S.army.walker || 0) >= n && S.flesh >= fee) { S.flesh -= fee; S.army.walker -= n; S.army[d.job] = (S.army[d.job] || 0) + n; toast(t('toast.job', { n, name: Z.zn(d.job) }), 'good'); save(); refreshLair(); renderPanel(); }
@@ -526,6 +556,17 @@
       const pos = presets(UI.level)[PRESET_ORDER[p.waves.length % PRESET_ORDER.length]];
       p.waves.push({ type: k, count: Math.min(3, (S.army[k] || 0) - usedOf(p, k, -1)), gx: pos[0], gz: pos[1] });
       UI.placing = null; save(); renderPanel(); toast(t('toast.dragFlag')); return;
+    }
+    if ('wclear' in d) { // 全部清空：按兩次（避免誤觸）
+      if (!b.classList.contains('arm')) { b.classList.add('arm'); b.textContent = t('dep.clearSure'); return; }
+      p.waves = []; UI.placing = null; save(); renderPanel(); toast(t('toast.cleared')); return;
+    }
+    if ('wsave' in d) { S.savedPlans = S.savedPlans || {}; S.savedPlans[UI.level] = JSON.parse(JSON.stringify(p)); save(); renderPanel(); toast(t('toast.planSaved'), 'good'); return; }
+    if ('wload' in d) {
+      const sp = S.savedPlans && S.savedPlans[UI.level]; if (!sp) return;
+      S.plans[UI.level] = JSON.parse(JSON.stringify(sp)); UI.placing = null;
+      const want = sp.waves.reduce((a, v) => a + v.count, 0), got = plan().waves.reduce((a, v) => a + v.count, 0);   // plan() 會把軍團不夠的自動調少
+      save(); renderPanel(); toast(got < want ? t('toast.planLoadedShort', { a: got, b: want }) : t('toast.planLoaded'), got < want ? '' : 'good'); return;
     }
     if ('wauto' in d) { S.plans[UI.level] = defaultPlan(UI.level); UI.placing = null; save(); renderPanel(); return; }
     if ('kplace' in d) { UI.placing = UI.placing === 'king' ? null : 'king'; renderPanel(); return; }

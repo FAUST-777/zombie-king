@@ -88,6 +88,16 @@
     const hs = alive.map(h => { const c = cellOf(h); return Z.idx(c.l, c.x, c.z); });
     // 先打走得到的人；地面上走得到的都感染完了，才去爬瞭望台（避免整群跑去爬重機槍塔，也不會最後卡在樓下）
     const walk = alive.filter(h => reachable(B, h)), climbOnly = alive.filter(h => !reachable(B, h) && climbable(B, h));
+    B.hasWalk = walk.length > 0;
+    // 第 9 輪：哪些瞭望台上還有人（柱子可以拆）；哪些沙包圍著走不到的人（近戰可以拆）
+    B.towerLive = new Set();
+    alive.forEach(h => { if (h.l !== 1) return; const c = cellOf(h); if (!Z.inMap(c.x, c.z)) return; const ti = w.towerOf[c.z * w.W + c.x]; if (ti >= 0 && !w.towers[ti].down) B.towerLive.add(ti); });
+    B.bagCells = new Set();
+    alive.forEach(h => {
+      if (h.l !== 0 || reachable(B, h)) return;
+      const c = cellOf(h);
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const x = c.x + dx, z = c.z + dz; if (Z.inMap(x, z) && w.k[0][z * w.W + x] === Z.K.LOW) B.bagCells.add(z * w.W + x); }
+    });
     const tgt = (walk.length ? walk : climbOnly.length ? climbOnly : alive).map(h => { const c = cellOf(h); return Z.idx(c.l, c.x, c.z); });
     B.fields.human = Z.field(w, tgt, walk.length ? { noClimb: true } : null);
     // 人類躲在沙包裡、或站在沒樓梯的瞭望台（走不到）時：殭屍走到他旁邊「走得到」的地面（噴吐屍就能從那裡吐）
@@ -120,6 +130,9 @@
       const c = cellOf(h);
       for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const x = c.x + dx, z = c.z + dz; if (Z.inMap(x, z) && w.k[0][z * w.W + x] === Z.K.LOW) src.push([Z.idx(0, x, z), 4]); }
     });
+    if (!walk.length) B.towerLive.forEach(ti => w.towers[ti].legs.forEach(([x, z]) => {
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => { const nx = x + dx, nz = z + dz; if (Z.standable(w, 0, nx, nz)) src.push([Z.idx(0, nx, nz), 4]); });
+    }));
     B.fields.door = src.length ? Z.field(w, src) : null;
     // 破牆者：一樣往人類走，但完好的門窗對牠來說很便宜（打一下就破），會直接破門抄近路
     B.fields.bar = B.kingCls === 'breaker' ? Z.field(w, tgt, { cheapBar: true, noClimb: !!walk.length }) : null;
@@ -176,6 +189,56 @@
     log(B, 'log.barBreak', { bar: { k: `bar.${b.ch}` }, by }, 'big');
     fx(B, { kind: 'break', bar: b.idx, t: 0 });
   }
+  // 第 9 輪：瞭望台塌了 → 台上的人摔到地上（扣抵抗力、暈 3 秒），台子變成碎片
+  function collapse(B, tw, by) {
+    const w = B.w, set = new Set(tw.cells), N = w.W * w.W;
+    tw.hp = 0; tw.down = true;
+    tw.cells.forEach(j => { w.k[1][j] = Z.K.VOID; });
+    tw.legs.forEach(([x, z]) => { const j = z * w.W + x; w.k[0][j] = Z.K.GROUND; w.rubble[j] = 3; });
+    w.links = w.links.filter(L => !set.has(L[1] - N));
+    const onTop = a => { if (a.l !== 1) return false; const c = cellOf(a); return Z.inMap(c.x, c.z) && set.has(c.z * w.W + c.x); };
+    B.humans.forEach(h => { if (!onTop(h)) return; h.l = 0; h.stunT = Z.TOWER_FALL.stun; h.status = 'fall'; h.reload = 0; h.jam = 0; hurtHuman(B, h, h.maxResist * Z.TOWER_FALL.hurt); });
+    B.zombies.forEach(z => {
+      if (z.hp <= 0) return;
+      if (onTop(z)) { z.l = 0; z.hp = Math.max(1, z.hp - z.maxHp * 0.15); }
+      if (z.climb && set.has(z.climb.to - N)) { z.climb = null; z.climbT = 0; z.state = 'idle'; }
+    });
+    log(B, 'log.towerDown', { by }, 'big');
+    fx(B, { kind: 'tower', tw: tw.idx, t: 0 });
+    B.fieldT = 0; refreshReach(B);
+  }
+  // 近戰殭屍貼著「有人的瞭望台」柱子 → 拆柱子；貼著「圍住人的沙包」→ 拆沙包
+  function meleeStructure(B, z, mul, dt) {
+    const w = B.w;
+    if (B.towerLive && B.towerLive.size) {
+      const reach = (B.hasWalk ? 0.75 : 1.3) + (z.r || 0.22);
+      for (const ti of B.towerLive) {
+        const tw = w.towers[ti]; if (tw.down) continue;
+        for (const [lx, lz] of tw.legs) {
+          const p = Z.cellToWorld(0, lx, lz);
+          if (Math.hypot(p.x - z.x, p.z - z.z) > reach) continue;
+          z.state = 'smash'; z.face = Math.atan2(p.x - z.x, p.z - z.z);
+          tw.hp -= z.barrier * mul * dt; tw.hitT = 0.15;
+          if (tw.hp <= 0) collapse(B, tw, zname(z));
+          return true;
+        }
+      }
+    }
+    if (B.bagCells && B.bagCells.size) {
+      const c = cellOf(z);
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const x = c.x + dx, zz = c.z + dz; if (!Z.inMap(x, zz)) continue;
+        const j = zz * w.W + x; if (!B.bagCells.has(j) || w.k[0][j] !== Z.K.LOW) continue;
+        const p = Z.cellToWorld(0, x, zz); if (Math.hypot(p.x - z.x, p.z - z.z) > 0.75 + (z.r || 0.22)) continue;
+        if (!w.lowHp[j]) w.lowHp[j] = (Z.SANDBAG_HP || 320) * (B.lv.bar || 1);
+        z.state = 'smash'; z.face = Math.atan2(p.x - z.x, p.z - z.z);
+        w.lowHp[j] -= z.barrier * mul * dt;
+        if (w.lowHp[j] <= 0) { w.k[0][j] = Z.K.GROUND; w.rubble[j] = 2; B.bagCells.delete(j); fx(B, { kind: 'low', x, z: zz, t: 0 }); log(B, 'log.bagBreak', { by: zname(z) }, 'big'); B.fieldT = 0; refreshReach(B); }
+        return true;
+      }
+    }
+    return false;
+  }
   function explode(B, z) {
     const R = z.blastR;
     fx(B, { kind: 'boom', x: z.x, y: z.l * Z.FLOOR_H, z: z.z, r: R, t: 0 });
@@ -209,6 +272,11 @@
         w.k[0][cz * w.W + cx] = Z.K.GROUND; w.rubble[cz * w.W + cx] = 2; lows++;
         fx(B, { kind: 'low', x: cx, z: cz, t: 0 });
       }
+      // 瞭望台柱子：爆炸範圍內的柱子扣耐久（一隻爆破屍差不多炸倒一座）
+      w.towers.forEach(tw => {
+        if (tw.down) return;
+        if (tw.legs.some(([cx, cz]) => { const p = Z.cellToWorld(0, cx, cz); return Math.hypot(p.x - z.x, p.z - z.z) <= R + 0.6; })) { tw.hp -= z.blast * 2.2; tw.hitT = 0.3; if (tw.hp <= 0) collapse(B, tw, zname(z)); }
+      });
       if (lows) log(B, 'log.lowBreak', { n: lows }, 'big');
       if (broke) log(B, 'log.wallHole', { n: broke }, 'big');
       else if (cracked) log(B, 'log.wallCrack');
@@ -227,6 +295,12 @@
     if (king && king !== z && Math.hypot(king.x - z.x, king.z - z.z) <= king.aura) { mul = 1.3; z.hp = Math.min(z.maxHp, z.hp + z.maxHp * 0.02 * dt); } // 號令屍王：全場（aura 999）
     // 肉魁儡：挑釁 5 秒、冷卻 5 秒輪流
     if (z.kTaunt) { z.tauntT += dt; const was = z.taunting; z.taunting = z.tauntT % (z.kTaunt.on + z.kTaunt.cd) < z.kTaunt.on; if (z.taunting && !was) log(B, 'log.taunt', null, 'big'); }
+    // 第 9 輪：開始爬高台就一路爬完（以前被旁邊的殭屍擠一下就重來，一大群擠在台子下永遠爬不上去）
+    if (z.climb) {
+      z.state = 'climb'; z.climbT += dt;
+      if (z.climbT >= z.climb.dur) { const t = Z.unIdx(z.climb.to), p = Z.cellToWorld(t.l, t.x, t.z); z.l = t.l; z.x = p.x; z.z = p.z; z.climb = null; z.climbT = 0; z.state = 'move'; }
+      return;
+    }
     // 1. 咬：同樓層、貼身
     const h = nearestHuman(B, z, z.isKing ? 1.15 : 0.95, true);
     if (h && z.blast) { explode(B, z); return; }
@@ -255,6 +329,8 @@
         return;
       }
     }
+    // 2.5 拆瞭望台柱子、圍人的沙包（第 9 輪）
+    if (z.l === 0 && !z.blast && !(z.isKing && B.kingOrder) && meleeStructure(B, z, mul, dt)) return;
     // 3. 移動（照距離場下坡走）
     let field = B.fields.human;
     if (z.isKing && B.kingOrder) field = B.fields.king;
@@ -274,9 +350,10 @@
     const t = Z.unIdx(n);
     if (t.l !== c.l) { // 爬樓梯；瞭望台這種高台要慢慢爬
       const ia = Z.idx(c.l, c.x, c.z), lk = w.links.find(L => (L[0] === ia && L[1] === n) || (L[1] === ia && L[0] === n));
-      if (lk && lk[3] > 0) {
-        z.state = 'climb'; z.climbDur = lk[3]; z.climbUp = t.l > c.l; z.climbT = (z.climbT || 0) + dt;
-        if (z.climbT < z.climbDur) return;
+      if (lk && lk[3] > 0) { // 開始爬：鎖定目標格，站到攀爬點正中間
+        const q = Z.cellToWorld(c.l, c.x, c.z);
+        z.x = q.x; z.z = q.z; z.climb = { to: n, dur: lk[3] }; z.climbDur = lk[3]; z.climbUp = t.l > c.l; z.climbT = 0; z.state = 'climb';
+        return;
       }
       z.climbT = 0;
       const p = Z.cellToWorld(t.l, t.x, t.z);
@@ -341,7 +418,7 @@
   }
   // 互相推開，避免全部疊在一起
   function separate(B) {
-    const zs = B.zombies.filter(z => z.hp > 0);
+    const zs = B.zombies.filter(z => z.hp > 0 && !z.climb);   // 正在爬高台的不推
     for (let i = 0; i < zs.length; i++) for (let j = i + 1; j < zs.length; j++) {
       const a = zs[i], b = zs[j];
       if (a.l !== b.l) continue;
@@ -357,6 +434,7 @@
   function gunnerUpdate(B, h, dt) {
     const W = Z.WEAPONS[h.weapon];
     h.anim += dt;
+    if (h.stunT > 0) { h.stunT -= dt; if (h.stunT <= 0) h.status = ''; return; } // 瞭望台塌下來摔暈
     const feared = h.fearT > 0, reloadT = W.reload * (feared ? Z.FEAR.reload : 1);
     if (h.jam > 0) { h.jam -= dt; if (h.jam <= 0) h.status = ''; return; }
     if (h.reload > 0) { h.reload -= dt; if (h.reload <= 0) { h.mag = W.mag; h.status = ''; } return; }
@@ -527,6 +605,7 @@
     });
     B.proj = B.proj.filter(p => !p.done);
     B.w.barriers.forEach(b => { if (b.hitT > 0) b.hitT -= dt; });
+    B.w.towers.forEach(tw => { if (tw.hitT > 0) tw.hitT -= dt; });
     // 勝負
     const alive = B.zombies.filter(z => z.hp > 0).length;
     const pending = B.waves.some(v => !v.spawned) || (B.kingPlan && !B.kingPlan.spawned);
@@ -546,4 +625,5 @@
     if (win) log(B, 'log.win', null, 'big'); else log(B, 'log.lose', { why: { k: why } }, 'bad');
   }
   Bt.surrender = B => { if (!B.result) finish(B, false, 'why.retreat'); };
+  Bt._collapse = (B, i) => collapse(B, B.w.towers[i], { k: 'zt.tank.name' }); // 測試用
 })();
