@@ -100,7 +100,7 @@
         <button class="primary big" data-gacha ${S.flesh < Z.GACHA_COST ? 'disabled' : ''}>${t('gacha.btn', { c: Z.GACHA_COST })}</button>
         <div class="odds">${Z.ZORDER.map(k => `<span>${Z.zn(k)} ${+(Z.ZTYPES[k].weight / totalWeight() * 100).toFixed(1)}%</span>`).join('')}</div></section>
       <section class="card"><h3>${t('buy.title')}</h3><p class="muted">${t('buy.note')}</p>
-        ${Z.ZORDER.map(k => `<div class="buy"><b>${Z.zn(k)}</b><span class="muted">${t('buy.have', { n: S.army[k] || 0 })}</span><button data-buy="${k}" ${S.flesh < Z.ZTYPES[k].cost ? 'disabled' : ''}>${t('common.flesh', { n: Z.ZTYPES[k].cost })}</button></div>`).join('')}</section>`;
+        ${Z.ZORDER.map(k => `<div class="buy"><b>${Z.zn(k)}</b><span class="muted">${t('buy.have', { n: S.army[k] || 0 })}</span><button data-buy="${k}" ${S.flesh < Z.ZTYPES[k].cost ? 'disabled' : ''}>${t('common.flesh', { n: Z.ZTYPES[k].cost })}</button><button data-buy="${k}" data-n="10" ${S.flesh < Z.ZTYPES[k].cost * 10 ? 'disabled' : ''}>×10・${t('common.flesh', { n: Z.ZTYPES[k].cost * 10 })}</button></div>`).join('')}</section>`;
   }
   function lairTab() {
     return `<section class="card"><h3>${t('lair.title')}</h3><p class="muted">${t('lair.note')}</p>
@@ -196,7 +196,7 @@
         <div class="wrow"><b style="color:${R.waveColor(i)}">${t('dep.wave', { n: i + 1 })}</b>
           <select data-wtype="${i}">${Z.ZORDER.map(k => `<option value="${k}" ${k === v.type ? 'selected' : ''}>${t('dep.have', { name: Z.zn(k), n: S.army[k] || 0 })}</option>`).join('')}</select>
           <button class="sm" data-wsplit="${i}" ${v.count < 2 ? 'disabled' : ''}>${t('dep.split')}</button><button class="sm" data-wdel="${i}">${t('common.delete')}</button></div>
-        <div class="wrow"><span>${t('dep.count')}</span><button class="sm" data-wcnt="${i}" data-d="-1">－</button><b class="num">${v.count}</b><button class="sm" data-wcnt="${i}" data-d="1" ${v.count >= avail ? 'disabled' : ''}>＋</button><span class="muted">／${avail}</span></div>
+        <div class="wrow"><span>${t('dep.count')}</span><button class="sm" data-wcnt="${i}" data-d="-10" ${v.count <= 0 ? 'disabled' : ''}>－10</button><button class="sm" data-wcnt="${i}" data-d="-1" ${v.count <= 0 ? 'disabled' : ''}>－</button><b class="num">${v.count}</b><button class="sm" data-wcnt="${i}" data-d="1" ${v.count >= avail ? 'disabled' : ''}>＋</button><button class="sm" data-wcnt="${i}" data-d="10" ${v.count >= avail ? 'disabled' : ''}>＋10</button><span class="muted">／${avail}</span></div>
         <button class="place ${UI.placing === i ? 'on' : ''}" data-wplace="${i}">${UI.placing === i ? t('dep.placing') : v.gx == null ? t('dep.placeFirst') : t('dep.dragFlag', { n: i + 1 })}</button></div>`;
     }).join('');
     const k = p.king;
@@ -529,7 +529,7 @@
       }
       toast(t('toast.gacha', { s: got.join(t('common.sep')) }), 'good'); save(); refreshLair(); renderPanel(); return;
     }
-    if (d.buy) { const c = Z.ZTYPES[d.buy].cost; if (S.flesh >= c) { S.flesh -= c; S.army[d.buy] = (S.army[d.buy] || 0) + 1; toast(t('toast.buy', { name: Z.zn(d.buy) }), 'good'); save(); refreshLair(); renderPanel(); } return; }
+    if (d.buy) { const n = +d.n || 1, c = Z.ZTYPES[d.buy].cost * n; if (S.flesh >= c) { S.flesh -= c; S.army[d.buy] = (S.army[d.buy] || 0) + n; toast(n > 1 ? t('toast.buyN', { name: Z.zn(d.buy), n }) : t('toast.buy', { name: Z.zn(d.buy) }), 'good'); save(); topbar(); refreshLair(); renderPanel(); } return; } // 第 13 輪：一次召喚 10 隻
     if (d.build) { const lv = S.lair[d.build] || 0, c = Z.lairCost(d.build, lv); if (S.flesh >= c && lv < Z.LAIR[d.build].max) { if (d.build === 'factory') factory(); S.flesh -= c; S.lair[d.build] = lv + 1; UI.sel = d.build; toast(lv ? t('toast.lairUp', { name: Z.ln(d.build), lv: lv + 1 }) : t('toast.lairBuilt', { name: Z.ln(d.build) }), 'good'); save(); refreshLair(); renderPanel(); } return; }
     if (d.job) {
       const n = +d.n, lv = S.lair.jobcenter || 0, fee = Z.jobFee(d.job, lv) * n;

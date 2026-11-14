@@ -42,7 +42,7 @@ Z.I18N['zh-TW'] = {
   'stat.perSec': '{v}/秒', 'stat.oneHit': '一擊',
   'army.title': '殭屍軍團', 'army.note': '出征時從這裡派兵；死掉的回不來，被咬的人類會變成行屍加入；軍團少於 20 隻時，墓地每 3 分鐘會爬出 1 隻行屍（離線也算）。',
   'gacha.title': '隨機召喚', 'gacha.note': '花 {c} 血肉，隨機吸收 1~3 隻殭屍（越強的越稀有）。', 'gacha.btn': '召喚！（{c} 血肉）',
-  'buy.title': '消費血肉吸收', 'buy.note': '指定種類，一次 1 隻。', 'buy.have': '現有 {n}',
+  'buy.title': '消費血肉吸收', 'buy.note': '指定種類，一次 1 隻或 10 隻。', 'buy.have': '現有 {n}',
   'lair.title': '巢穴建設', 'lair.note': '左邊就是殭屍王的巢穴。點建地（或下面的清單）選設施；空地要先花血肉蓋起來。',
   'lair.empty': '空地', 'lair.max': '已滿級', 'lair.up': '升級 {c}', 'lair.build': '建設 {c}',
   'job.needBuild': '蓋好後可以把行屍送去轉職。', 'job.waiting': '待轉職的行屍：{n} 隻', 'job.unlock': '職訓局 Lv{lv} 解鎖', 'job.fee': '學費 {c}',
@@ -227,4 +227,6 @@ Z.I18N['zh-TW'] = {
   'levels.hidden': '隱藏',
   'res.hiddenUnlock': '隱藏關卡出現了：{lv}！',
   'res.cowWin': '乳牛牧場淪陷！你是真正的殭屍之王。',
+  // 第 13 輪
+  'toast.buyN': '吸收了 {n} 隻{name}！',
 };

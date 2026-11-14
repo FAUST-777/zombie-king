@@ -80,7 +80,7 @@ Z.I18N['zh-CN'] = {
  "gacha.note": "花 {c} 血肉，随机吸收 1~3 只僵尸（越强的越稀有）。",
  "gacha.btn": "召唤！（{c} 血肉）",
  "buy.title": "消费血肉吸收",
- "buy.note": "指定种类，一次 1 只。",
+ "buy.note": "指定种类，一次 1 只或 10 只。",
  "buy.have": "现有 {n}",
  "lair.title": "巢穴建设",
  "lair.note": "左边就是僵尸王的巢穴。点建地（或下面的清单）选设施；空地要先花血肉盖起来。",
@@ -360,5 +360,6 @@ Z.I18N['zh-CN'] = {
  "log.cowTurn": "{name}被咬倒了！哞——",
  "levels.hidden": "隐藏",
  "res.hiddenUnlock": "隐藏关卡出现了：{lv}！",
- "res.cowWin": "乳牛牧场沦陷！你是真正的僵尸之王。"
+ "res.cowWin": "乳牛牧场沦陷！你是真正的僵尸之王。",
+ "toast.buyN": "吸收了 {n} 只{name}！"
 };

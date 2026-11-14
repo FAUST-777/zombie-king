@@ -35,7 +35,7 @@ Z.I18N['en'] = {
   'stat.perSec': '{v}/s', 'stat.oneHit': 'one hit',
   'army.title': 'Zombie Horde', 'army.note': 'Raids draw troops from here. The dead never return; bitten humans join you as Walkers. While your horde is under 20, the graveyard raises 1 Walker every 3 minutes (even offline).',
   'gacha.title': 'Random Summon', 'gacha.note': 'Spend {c} flesh to absorb 1-3 random zombies (stronger ones are rarer).', 'gacha.btn': 'Summon! ({c} flesh)',
-  'buy.title': 'Absorb with Flesh', 'buy.note': 'Pick a type, one at a time.', 'buy.have': 'Owned {n}',
+  'buy.title': 'Absorb with Flesh', 'buy.note': 'Pick a type, 1 or 10 at a time.', 'buy.have': 'Owned {n}',
   'lair.title': 'Lair Buildings', 'lair.note': 'That is the Zombie King\'s lair on the left. Click a plot (or the list below) to select it; empty plots must be built with flesh first.',
   'lair.empty': 'Empty', 'lair.max': 'Max level', 'lair.up': 'Upgrade {c}', 'lair.build': 'Build {c}',
   'job.needBuild': 'Build it to retrain Walkers.', 'job.waiting': 'Walkers available: {n}', 'job.unlock': 'Unlocks at Job Center Lv{lv}', 'job.fee': 'Fee {c}',
@@ -215,4 +215,6 @@ Z.I18N['en'] = {
   'levels.hidden': 'Secret',
   'res.hiddenUnlock': 'A secret stage appeared: {lv}!',
   'res.cowWin': 'The Cow Ranch has fallen! You are the true Zombie King.',
+  // 第 13 輪
+  'toast.buyN': 'Absorbed {n} {name}',
 };
