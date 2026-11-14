@@ -75,10 +75,10 @@ window.Z = window.Z || {};
     acid: { name: '酸液池', desc: '噴吐屍（含劇毒屍王）射程 +0.8、感染力 +12%／級', max: 5, base: 70 },
     hatchery: { name: '孵化場', desc: '每次出征後，免費孵出 1 隻行屍／級', max: 5, base: 100 },
     jobcenter: { name: '職訓局', desc: '把行屍送去轉職：Lv1 狂奔屍、爆破屍／Lv2 噴吐屍／Lv3 肉盾屍／Lv4 學費 -30%', max: 4, base: 120 },
-    factory: { name: '血肉工廠', desc: '每秒自動產 1 血肉／級（Lv10＝每秒 10；離線也算，最多累積 12 小時）', max: 10, base: 100 }, // 第 9 輪；第 15 輪改每秒、最高 10 級
+    factory: { name: '血肉工廠', desc: '每天自動產 160 血肉／級（Lv10＝每天 1600；離線也算，最多累積 24 小時）', max: 10, base: 100 }, // 第 9 輪；第 16 輪：滿級一天 1600
   };
   Z.LAIR_ORDER = ['treadmill', 'gym', 'teeth', 'bombshop', 'acid', 'hatchery', 'jobcenter', 'factory'];
-  Z.FACTORY = { perLv: 1, sec: 1, capH: 12 };   // 血肉工廠：每 sec 秒產 perLv×等級 血肉，離線最多算 capH 小時
+  Z.FACTORY = { perDay: 160, capH: 24 };   // 第 16 輪：每級每天 160 血肉（Lv1 約 9 分鐘 1 個、Lv10 約 54 秒 1 個），離線最多算 24 小時   
   // 職訓局：行屍轉職（要幾級才能轉）
   Z.JOBS = { runner: 1, bomber: 1, spitter: 2, tank: 3 };
   Z.JOB_FEE = { runner: 15, bomber: 30, spitter: 40, tank: 55 }; // 學費（Lv4 打 7 折）

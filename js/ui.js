@@ -44,26 +44,24 @@
   }
   // ---------------- 血肉工廠（第 9 輪）：每分鐘產 等級×1 血肉，離線最多算 12 小時 ----------------
   function factory() {
-    const lv = S.lair.factory || 0, now = Date.now(), F = Z.FACTORY, ms = F.sec * 1000, cap = F.capH * 3600 * 1000;
+    const lv = S.lair.factory || 0, now = Date.now(), F = Z.FACTORY, ms = lv ? 86400000 / (F.perDay * lv) : 0, cap = F.capH * 3600 * 1000;
     if (!lv || !S.factAt) { S.factAt = now; return 0; }
     const el = now - S.factAt, n = Math.floor(Math.min(el, cap) / ms);
     if (n <= 0) return 0;
-    const got = n * F.perLv * lv;
+    const got = n;   // 每 ms 毫秒 1 血肉
     S.flesh += got;
     S.factAt = el > cap ? now : S.factAt + n * ms;
     save(); return got;
   }
   function factText() {
     const lv = S.lair.factory || 0; if (!lv) return '';
-    return t('top.factory', { n: lv * Z.FACTORY.perLv });   // 第 15 輪：每秒產
+    const left = Math.max(0, Math.ceil((S.factAt + 86400000 / (Z.FACTORY.perDay * lv) - Date.now()) / 1000));
+    return t('top.factory', { n: lv * Z.FACTORY.perDay, t: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` });   // 第 16 輪：每天產量＋下一個倒數
   }
   function regenTick() {
     const got = factory();
-    if (got) { // 第 15 輪：每秒都會進帳 → 只更新血肉數字；巢穴面板每 5 秒才重畫一次（按鈕可不可以按），避免按到一半按鈕被換掉
-      const fl = $('#flesh'); if (fl) fl.textContent = S.flesh; else topbar();
-      UI.factPanelT = (UI.factPanelT || 0) + 1;
-      if (UI.factPanelT >= 5 && UI.screen === 'lair' && !document.querySelector('#panel :focus')) { UI.factPanelT = 0; renderPanel(); }
-    }
+    if (got) { topbar(); if (UI.screen === 'lair' && !document.querySelector('#panel :focus')) renderPanel(); }   // 第 16 輪：最快 54 秒才 1 個，進帳時整個刷新
+    else { const fe = $('#fact'); if (fe) fe.textContent = factText(); }
     const n = regen();
     if (n) { toast(t('toast.regen', { n }), 'good'); topbar(); if (UI.screen === 'lair') { refreshLair(); renderPanel(); } else if (UI.screen === 'deploy') renderPanel(); return; }
     const el = $('#regen'); if (el) el.textContent = regenText();

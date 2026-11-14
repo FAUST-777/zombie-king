@@ -184,8 +184,8 @@ Z.I18N['en'] = {
   'set.replay': 'Replay opening story',
   // 第 9 輪
   'lair.factory.name': 'Flesh Factory',
-  'lair.factory.desc': 'Produces 1 flesh per second per level (Lv10 = 10/s; works offline, up to 12 hours)',
-  'top.factory': 'Factory +{n} flesh/s',
+  'lair.factory.desc': 'Produces 160 flesh per day per level (Lv10 = 1600/day; works offline, up to 24 hours)',
+  'top.factory': 'Factory {n}/day · next {t}',
   'dep.clear': 'Clear all',
   'dep.clearSure': 'Tap again to clear',
   'dep.save': 'Save setup',

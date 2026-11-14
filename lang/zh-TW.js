@@ -196,8 +196,8 @@ Z.I18N['zh-TW'] = {
   'set.replay': '重看開場劇情',
   // 第 9 輪
   'lair.factory.name': '血肉工廠',
-  'lair.factory.desc': '每秒自動產 1 血肉／級（Lv10＝每秒 10；離線也算，最多累積 12 小時）',
-  'top.factory': '工廠 +{n} 血肉／秒',
+  'lair.factory.desc': '每天自動產 160 血肉／級（Lv10＝每天 1600；離線也算，最多累積 24 小時）',
+  'top.factory': '工廠 {n}／天・下一個 {t}',
   'dep.clear': '全部清空',
   'dep.clearSure': '再按一次清空',
   'dep.save': '儲存部署',
