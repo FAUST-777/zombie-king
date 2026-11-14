@@ -56,7 +56,7 @@
     // 槍手：地圖上的數字
     w.posts.forEach(({ wp, l, x, z }, n) => {
       const p = Z.cellToWorld(l, x, z), W = Z.WEAPONS[wp], sp = Z.HUMAN_SPECIAL[wp], res = Z.HUMAN_RESIST.gunner * (lv.armor || 1) * (sp ? sp.resist : 1);
-      B.humans.push({ r: 0.22, id: uid++, kind: 'gunner', nameP: { w: { k: `wp.${wp}.name` }, n: n + 1 }, nameKey: sp ? sp.name : 'gun.name', boss: !!(sp && sp.boss), elite: !!(sp && sp.elite), cow: !!(sp && sp.cow), weapon: wp, l, x: p.x, z: p.z, resist: res, maxResist: res, mag: W.mag, cd: Z.rnd(0, 0.6), reload: 0, jam: 0, face: 0, anim: 0 });
+      B.humans.push({ r: 0.22, id: uid++, kind: 'gunner', nameP: { w: { k: `wp.${wp}.name` }, n: n + 1 }, nameKey: sp ? sp.name : 'gun.name', boss: !!(sp && sp.boss), elite: !!(sp && sp.elite), cow: !!(sp && sp.cow), spitRes: sp && sp.spitRes ? sp.spitRes : 1, weapon: wp, l, x: p.x, z: p.z, resist: res, maxResist: res, mag: W.mag, cd: Z.rnd(0, 0.6), reload: 0, jam: 0, face: 0, anim: 0 });
     });
     // 平民：隨機站在一樓室內地板（不站槍手、樓梯的位置）
     const used = new Set(w.posts.map(p => `${p.l},${p.x},${p.z}`));
@@ -601,7 +601,7 @@
       if (p.t >= p.dur) {
         p.done = true;
         const h = B.humans.find(x => x.id === p.target);
-        if (h && !h.turning) { hurtHuman(B, h, p.amt, p.king); fx(B, { kind: 'splash', x: h.x, y: h.l * Z.FLOOR_H + 1, z: h.z, t: 0 }); }
+        if (h && !h.turning) { hurtHuman(B, h, p.amt * (h.spitRes || 1), p.king); fx(B, { kind: 'splash', x: h.x, y: h.l * Z.FLOOR_H + 1, z: h.z, t: 0 }); }
       }
     });
     B.proj = B.proj.filter(p => !p.done);

@@ -48,12 +48,12 @@ window.Z = window.Z || {};
     rocket: { name: '火箭炮', dmg: 380, rate: 1, mag: 1, reload: 18, acc: 0.85, jam: 0.01, range: 24, pellets: 1, splash: 2.2 }, // 小範圍爆炸
     ak87: { name: 'AK-87', dmg: 90, rate: 6, mag: 40, reload: 2, acc: 0.78, jam: 0.01, range: 18, pellets: 1 },            // 國防部長
     impshotgun: { name: '帝國散彈槍', dmg: 26, rate: 0.9, mag: 8, reload: 3.2, acc: 0.58, jam: 0.02, range: 9, pellets: 6 }, // 禁衛軍
-    barrett: { name: '巴雷特-87', dmg: 480, rate: 0.6, mag: 250, reload: 3, acc: 0.82, jam: 0.005, range: 26, pellets: 1 }, // 乳牛戰士：最強的槍（狙擊 320）+50%
+    barrett: { name: '巴雷特-87', dmg: 480, rate: 8, mag: 250, reload: 3, acc: 0.82, jam: 0.005, range: 26, pellets: 1 }, // 乳牛戰士：最強的槍（狙擊 320）+50%
     hmg: { name: 'M248 重機槍', dmg: 30, rate: 12, mag: 100, reload: 10, acc: 0.5, jam: 0.02, range: 20, pellets: 1 },
   };
   // 特殊人類（拿某些槍的就是特殊兵種）：抵抗力倍率、名字
   // 第 10 輪：國防部長抵抗力 ×5→×10（血量兩倍）；乳牛戰士＝國防部長的 5 倍
-  Z.HUMAN_SPECIAL = { ak87: { resist: 10, name: 'boss.minister', boss: true }, impshotgun: { resist: 2.2, name: 'boss.guard', elite: true }, barrett: { resist: 50, name: 'boss.cow', boss: true, cow: true } };
+  Z.HUMAN_SPECIAL = { ak87: { resist: 10, name: 'boss.minister', boss: true }, impshotgun: { resist: 2.2, name: 'boss.guard', elite: true }, barrett: { resist: 50, name: 'boss.cow', boss: true, cow: true, spitRes: 0.7 } }; // spitRes：乳牛戰士被噴吐的傷害 -30%（第 11 輪）
   Z.FEAR = { reload: 2, jam: 1.5, move: 0.7 }; // 恐懼：換彈時間 ×2、卡彈率 ×1.5、移動 ×0.7
   Z.UNJAM = 1.8;           // 排除卡彈要幾秒
   Z.HUMAN_RESIST = { gunner: 220, civ: 110 }; // 人類抵抗力（被咬／被吐到 0 就變殭屍）
@@ -110,7 +110,7 @@ window.Z = window.Z || {};
   function cowMaze() {
     const N = 21, O = 9, Wd = O * 2 + N * 3 + 1, g = Array.from({ length: Wd }, () => new Array(Wd).fill('.'));
     let seed = 20261114; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-    for (let z = O; z <= O + N * 3; z++) for (let x = O; x <= O + N * 3; x++) g[z][x] = '#';
+    for (let z = O; z <= O + N * 3; z++) for (let x = O; x <= O + N * 3; x++) g[z][x] = '='; // 第 11 輪：矮圍籬（擋路不擋視線，乳牛遠遠就能射）
     const C = 10, arena = (i, j) => Math.abs(i - C) <= 3 && Math.abs(j - C) <= 3;
     const cell = (i, j) => { for (let a = 1; a <= 2; a++) for (let b = 1; b <= 2; b++) g[O + 3 * j + a][O + 3 * i + b] = '.'; };
     const open = (i, j, di, dj) => { // 打通 (i,j) 往 (di,dj) 方向的牆

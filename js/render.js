@@ -195,7 +195,7 @@
     { wall: 0xc9d1dc, s1: 0x1f3a6b, s2: 0xffffff, f1: 0xd5dae2, f2: 0xc8ced8 }, // 警察局
     { wall: 0x8f9470, s1: 0x5a5f42, s2: 0x6f744f, f1: 0xa4a582, f2: 0x989a76 }, // 軍事基地
     { wall: 0xe8e2d2, s1: 0x8a1c2b, s2: 0xd8b04a, f1: 0xb8a888, f2: 0xa89878 }, // 國防部
-    { wall: 0x4f7a3a, s1: 0x6f9a4a, s2: 0x3f6a2e, f1: 0xb8c890, f2: 0xa8b880 }, // 隱藏乳牛關：綠籬迷宮
+    { wall: 0x4f7a3a, s1: 0x6f9a4a, s2: 0x3f6a2e, f1: 0xb8c890, f2: 0xa8b880, low: 0x4f7a3a, lowTop: 0x6f9a4a }, // 隱藏乳牛關：矮綠籬迷宮
   ];
   let sun = null;
   R.buildLevel = function (w, opt) {
@@ -233,7 +233,7 @@
         const a = bt.add(th.wall, p.x, 1.5, p.z, 1, 3, 1, { tint: true }), b = bt.add((x + z) % 2 ? th.s1 : th.s2, p.x, 2.35, p.z, 1.02, 0.22, 1.02, { tint: true });
         wallMeshes.set(j, { refs: [a, b], state: 0, p });
       } else if (v === K.LOW) {
-        const a = bt.add(0xa89a72, p.x, 0.42, p.z, 1, 0.84, 1), b = bt.add(0x8f835f, p.x, 0.88, p.z, 0.9, 0.1, 0.9, { noShadow: true });
+        const a = bt.add(th.low || 0xa89a72, p.x, 0.42, p.z, 1, 0.84, 1), b = bt.add(th.lowTop || 0x8f835f, p.x, 0.88, p.z, 0.9, 0.1, 0.9, { noShadow: true });
         lowMeshes.set(j, { refs: [a, b], p });
       } else if (v === K.OBST) {
         if (c === 'S') {
