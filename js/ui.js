@@ -67,6 +67,8 @@
     const el = $('#regen'); if (el) el.textContent = regenText();
   }
 
+  // 作者其他遊戲（設定的支持作者區＋點玩家名稱的斗內視窗）
+  const otherGames = () => `<div class="ogames"><div class="oglabel">🎮 ${t('og.title')}</div><div class="oglist"><a class="oglink" href="https://sky-rift-idle.vercel.app" target="_blank" rel="noopener noreferrer">☁️ ${t('og.sky')}</a><a class="oglink" href="https://meowoof-shop-claude.vercel.app" target="_blank" rel="noopener noreferrer">🐱 ${t('og.cat')}</a><a class="oglink" href="https://maldives-before-i-die.vercel.app" target="_blank" rel="noopener noreferrer">🏝️ ${t('og.mal')}</a></div></div>`;
   // ---------------- 頂部 ----------------
   function topbar() {
     document.title = t('title');
@@ -423,7 +425,7 @@
         <p class="muted small">${t('set.musicNote')}${Z.BGM && Z.BGM.current() ? `　♪ ${t('bgm.' + Z.BGM.current())}` : ''}</p></div>
       <div class="sgroup"><div class="slabel">☕ ${t('set.support')}</div>
         <p class="muted small">${t('set.supportNote')}</p>
-        <a class="donate" href="${Z.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('set.donate')}</a></div>
+        <a class="donate" href="${Z.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('set.donate')}</a>${otherGames()}</div>
       <div class="sgroup"><div class="slabel">💾 ${t('save.title')}</div>
         <p class="muted small">${t('save.note')}</p>
         <div class="brow"><button class="primary" data-savedl>⬇ ${t('save.download')}</button><button data-savecopy>📋 ${t('save.copy')}</button><button data-saveimp>📥 ${t('save.import')}</button></div></div>
@@ -484,7 +486,7 @@
   function onClick(e) {
     if (e.target.closest('[data-donatebox]') && Z.DONATE_URL) {
       modal(`<h2>${t('set.support')}</h2><p>${t('set.supportNote')}</p>
-        <div class="brow"><a class="donate" href="${Z.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('set.donate')}</a><button data-closem>${t('common.close')}</button></div>`);
+        <div class="brow"><a class="donate" href="${Z.DONATE_URL}" target="_blank" rel="noopener noreferrer">💖 ${t('set.donate')}</a><button data-closem>${t('common.close')}</button></div>${otherGames()}`);
       return;
     }
     if (e.target.closest('[data-closem]')) { closeModal(); return; }

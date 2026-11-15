@@ -176,3 +176,10 @@ a.donate:hover { background: #d84a7e; }
 .card.free { border-color: #ffd34d; box-shadow: 0 0 0 2px rgba(255, 211, 77, .35) inset; }
 .lvl .hid { margin-left: 6px; font-size: 11px; padding: 0 5px; background: #f2f2f2; color: #1a1a1a; border: 1px solid #1a1a1a; }
 .buy { flex-wrap: wrap; } .buy button { white-space: nowrap; } /* 第 13 輪：×10 按鈕 */
+
+/* 作者其他遊戲 */
+.ogames { margin-top: 10px; }
+.ogames .oglabel { font-weight: bold; font-size: 13px; margin-bottom: 6px; }
+.ogames .oglist { display: flex; flex-wrap: wrap; gap: 6px; }
+.ogames a.oglink { display: inline-block; padding: 5px 10px; border-radius: 6px; background: rgba(127,127,127,.18); border: 1px solid rgba(127,127,127,.45); color: inherit; text-decoration: none; font-size: 13px; }
+.ogames a.oglink:hover { background: rgba(127,127,127,.32); }
