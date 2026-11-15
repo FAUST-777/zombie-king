@@ -81,9 +81,9 @@
   }
 
   // ---------------- 巢穴整備 ----------------
-  const TABS = ['lair', 'army', 'gacha', 'king', 'levels'];
+  const TABS = ['levels', 'lair', 'army', 'gacha', 'king'];   // 第 19 輪：進攻據點放最左邊
   function lairPanel() {
-    const tabs = `<nav class="tabs">${TABS.map(k => `<button data-tab="${k}" class="${UI.tab === k ? 'on' : ''}">${t('tab.' + k)}</button>`).join('')}</nav>`;
+    const tabs = `<nav class="tabs">${TABS.map(k => `<button data-tab="${k}" class="${UI.tab === k ? 'on' : ''}${k === 'levels' && !S.stats.raids ? ' blinkgo' : ''}">${t('tab.' + k)}</button>`).join('')}</nav>`;
     return tabs + ({ army: armyTab, gacha: gachaTab, lair: lairTab, king: kingTab, levels: levelsTab }[UI.tab])();
   }
   function statLine(s) {
@@ -172,7 +172,28 @@
     add('runner', a.runner || 0, 'back');
     add('uiux', a.uiux || 0, 'back');
     add('walker', (a.walker || 0) - Math.ceil((a.walker || 0) * 0.6), 'left');
-    return { waves, king: { on: true, gx: P.front[0], gz: P.front[1] } };
+    return spreadOut({ waves, king: { on: true, gx: P.front[0], gz: P.front[1] }, spread: 1 }, i);
+  }
+  // 第 19 輪：部署圈圈散開不重疊（圈半徑：一般 1.6、殭屍王 2，中間留 0.4）；mv＝只挪這幾個（其他不動）
+  function spreadOut(p, li, mv) {
+    const w = worldFor(li), placed = [], items = [];
+    if (p.king && p.king.on && p.king.gx != null) items.push({ o: p.king, r: 2, k: 'king' });
+    p.waves.forEach((v, i) => { if (v.gx != null) items.push({ o: v, r: 1.6, k: i }); });
+    const moving = it => mv == null || mv.includes(it.k);
+    items.sort((a, b) => moving(a) - moving(b));
+    const fits = (x, z, r) => placed.every(q => Math.hypot(q.o.gx - x, q.o.gz - z) >= q.r + r + 0.4);
+    items.forEach(it => {
+      if (moving(it) && !fits(it.o.gx, it.o.gz, it.r)) {
+        let best = null, bd = Infinity;
+        for (let dz = -16; dz <= 16; dz++) for (let dx = -16; dx <= 16; dx++) {
+          const x = it.o.gx + dx, z = it.o.gz + dz, d = dx * dx + dz * dz;
+          if (d < bd && Z.spawnOK(x, z, w) && fits(x, z, it.r)) { bd = d; best = [x, z]; }
+        }
+        if (best) { it.o.gx = best[0]; it.o.gz = best[1]; }
+      }
+      placed.push(it);
+    });
+    return p;
   }
   Z.defaultPlan = (save, i) => { const s0 = S; S = save; const p = defaultPlan(i); S = s0; return p; }; // 給模擬測試用
   function plan() {
@@ -182,6 +203,7 @@
     const w = worldFor(UI.level), P = presets(UI.level);
     p.waves.forEach((v, i) => { if (v.gx != null && !Z.spawnOK(v.gx, v.gz, w)) { const q = P[PRESET_ORDER[i % PRESET_ORDER.length]]; v.gx = q[0]; v.gz = q[1]; } });
     if (p.king.gx != null && !Z.spawnOK(p.king.gx, p.king.gz, w)) { p.king.gx = P.front[0]; p.king.gz = P.front[1]; }
+    if (!p.spread) { spreadOut(p, UI.level); p.spread = 1; }   // 舊存檔疊在一起的圈圈散開一次
     // 軍隊數量變少時自動修正
     Z.ZORDER.forEach(k => {
       let over = p.waves.filter(v => v.type === k).reduce((s, v) => s + v.count, 0) - (S.army[k] || 0);
@@ -549,7 +571,7 @@
     const p = UI.screen === 'deploy' ? plan() : null;
     if (d.wsplit != null) { // 分隊：數量對半，新的一組插在後面、同一個位置（拖旗子分開）
       const i = +d.wsplit, v = p.waves[i], half = Math.floor(v.count / 2);
-      if (half >= 1) { v.count -= half; p.waves.splice(i + 1, 0, { type: v.type, count: half, gx: v.gx, gz: v.gz }); save(); renderPanel(); toast(t('toast.split', { a: v.count, b: half })); }
+      if (half >= 1) { v.count -= half; p.waves.splice(i + 1, 0, { type: v.type, count: half, gx: v.gx, gz: v.gz }); spreadOut(p, UI.level, [i + 1]); save(); renderPanel(); toast(t('toast.split', { a: v.count, b: half })); }
       return;
     }
     if (d.wdel != null) { p.waves.splice(+d.wdel, 1); UI.placing = null; save(); renderPanel(); return; }
@@ -560,6 +582,7 @@
       // 新的一波先插在預設位置（輪流換角度），之後拖旗子調整
       const pos = presets(UI.level)[PRESET_ORDER[p.waves.length % PRESET_ORDER.length]];
       p.waves.push({ type: k, count: Math.min(3, (S.army[k] || 0) - usedOf(p, k, -1)), gx: pos[0], gz: pos[1] });
+      spreadOut(p, UI.level, [p.waves.length - 1]);
       UI.placing = null; save(); renderPanel(); toast(t('toast.dragFlag')); return;
     }
     if ('wclear' in d) { // 全部清空：按兩次（避免誤觸）

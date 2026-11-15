@@ -183,3 +183,7 @@ a.donate:hover { background: #d84a7e; }
 .ogames .oglist { display: flex; flex-wrap: wrap; gap: 6px; }
 .ogames a.oglink { display: inline-block; padding: 5px 10px; border-radius: 6px; background: rgba(127,127,127,.18); border: 1px solid rgba(127,127,127,.45); color: inherit; text-decoration: none; font-size: 13px; }
 .ogames a.oglink:hover { background: rgba(127,127,127,.32); }
+
+/* 第 19 輪：還沒進攻過 → 「進攻據點」閃爍 */
+.tabs button.blinkgo { animation: blinkGo 1s ease-in-out infinite; border-color: #ffd34d; }
+@keyframes blinkGo { 50% { background: #7a2a14; box-shadow: 0 0 0 2px #ffd34d, 0 0 14px #ff8a3a; } }
