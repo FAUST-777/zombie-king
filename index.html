@@ -6,6 +6,11 @@
 <meta name="theme-color" content="#14171d">
 <title>殭屍之王</title>
 <link rel="stylesheet" href="style.css">
+  <!-- Vercel Web Analytics（後台要開 Analytics）；只在線上 vercel.app 載入，本機開檔案不會跳錯 -->
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    if (/\.vercel\.app$/.test(location.hostname)) { const s = document.createElement('script'); s.defer = true; s.src = '/_vercel/insights/script.js'; document.head.appendChild(s); }
+  </script>
 </head>
 <body>
 <!-- 開場動畫：全白 → 慢慢變黑 → 白色 LOGO → 遊戲標題（每次載入都跑，點一下可跳過）；比照天空裂洞物語 -->

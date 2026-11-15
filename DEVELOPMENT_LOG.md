@@ -287,3 +287,8 @@
 - `Z.FACTORY = { perDay: 160, capH: 24 }`：每級每天 160 血肉（Lv1 約 9 分鐘 1 個、Lv10 約 54 秒 1 個，滿級一天 1600）；離線最多算 24 小時（＝最多 1600）。最高 10 級、升級價不變。
 - 上方資源列：「工廠 1600／天・下一個 0:54」。
 - 驗證：puppeteer：Lv10 離線 25／24 小時都是 +1600（上限）、1 小時 +66；Lv5 離線 12 小時 +400；Lv1 9 分鐘 +1；說明文字正確；無 page error。
+
+## 第 17 輪：加上 Vercel Web Analytics（2026-11-15，分支 claude/analytics）
+**需求**：「Vercel Web Analytics 可以，四款遊戲都幫我加上」
+**做法**：index.html `<head>` 加 Vercel Web Analytics；只在 `*.vercel.app` 才載入 `/_vercel/insights/script.js`，本機開檔案不會有 404／console error。Vercel 後台該專案要按 Analytics → Enable 才會開始收資料。
+**驗證**：puppeteer 本機載入：`window.va` 存在、未載入 insights 腳本，無 page error／console error。
