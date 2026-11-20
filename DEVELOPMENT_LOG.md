@@ -314,3 +314,11 @@
 **做法**：抖內區的「作者其他遊戲」清單最後加一個 🚀 星際貨運（https://star-freight-game.vercel.app），三語文字一起補。
 
 **驗證**：語法檢查通過。**上版**：dev 合併到 main。
+
+## 第 21 輪：作者其他遊戲的貓狗遊戲改連「貓狗2」新網址（2026-11-20）
+
+**需求**：貓狗遊戲拆成貓狗1（舊網址 meowoof-shop-claude.vercel.app，平台專用版、不放其他遊戲）與貓狗2（新網址），其他遊戲的「作者其他遊戲」改連貓狗2，全部上版。
+
+**做法**：js/ui.js 的貓狗連結 https://meowoof-shop-claude.vercel.app → https://meowoof-shop-2.vercel.app。
+
+**驗證**：node --check 通過；新網址回 200。**上版**：dev 合併到 main。
