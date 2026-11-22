@@ -440,7 +440,7 @@
     const st = Z.settings;
     $('#modalBody').innerHTML = `<h2>⚙ ${t('set.title')}</h2>
       <div class="sgroup"><div class="slabel">🌐 ${t('set.lang')}</div>
-        <div class="brow">${Z.LANGS.map(l => `<button data-lang="${l.id}" class="${st.lang === l.id ? 'on' : ''}">${l.name}</button>`).join('')}</div></div>
+        <div class="wrow"><select id="langSelect" data-lang-select aria-label="${t('set.lang')}">${Z.LANGS.map(l => `<option value="${l.id}" ${st.lang === l.id ? 'selected' : ''}>${l.name}</option>`).join('')}</select></div></div>
       <div class="sgroup"><div class="slabel">🎵 ${t('set.music')}</div>
         <div class="wrow"><label class="sw"><input type="checkbox" data-bgmon ${st.bgmOn !== false ? 'checked' : ''}> ${t('set.musicOn')}</label>
           <span>🔊</span><input id="bgmVol" type="range" min="0" max="100" value="${st.bgmVol == null ? 50 : st.bgmVol}" ${st.bgmOn === false ? 'disabled' : ''}><b id="bgmVolN">${st.bgmVol == null ? 50 : st.bgmVol}</b></div>
@@ -616,6 +616,7 @@
   function onChange(e) {
     const el = e.target, d = el.dataset;
     if ('savefile' in d) { const f = el.files && el.files[0]; if (f) f.text().then(saveCheck); return; }
+    if ('langSelect' in d) { Z.setLang(el.value); applyLang(); return; }
     if ('bgmon' in d) { Z.settings.bgmOn = el.checked; Z.saveSettings(); const v = $('#bgmVol'); if (v) v.disabled = !el.checked; if (Z.BGM) Z.BGM.update(); return; }
     if (UI.screen !== 'deploy') return;
     const p = plan();
