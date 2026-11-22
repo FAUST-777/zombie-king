@@ -7,12 +7,20 @@ window.Z = window.Z || {};
   const Z = window.Z;
   const SETTINGS_KEY = 'zombie-king-settings';
   const FALLBACK = 'zh-TW';
-  Z.LANGS = [{ id: 'zh-TW', name: '繁體中文' }, { id: 'en', name: 'English' }, { id: 'zh-CN', name: '简体中文' }];
+  Z.LANGS = [
+    { id: 'zh-TW', name: '繁體中文' },
+    { id: 'zh-CN', name: '简体中文' },
+    { id: 'ja', name: '日本語' },
+    { id: 'en', name: 'English' },
+    { id: 'ko', name: '한국어' }
+  ];
   Z.I18N = Z.I18N || {};
 
   function detectLang() {
     const nav = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
     if (/^zh/i.test(nav)) return /(TW|HK|MO|Hant)/i.test(nav) ? 'zh-TW' : 'zh-CN';
+    if (/^ja/i.test(nav)) return 'ja';
+    if (/^ko/i.test(nav)) return 'ko';
     return 'en';
   }
   // 設定跟遊戲存檔分開存：清存檔不會影響
