@@ -230,3 +230,11 @@ Z.I18N['zh-TW'] = {
   // 第 13 輪
   'toast.buyN': '吸收了 {n} 隻{name}！',
 };
+
+Object.assign(Z.I18N["zh-TW"], {
+  "og.armor": "貓狗裝盔甲"
+});
+
+Object.assign(Z.I18N["zh-TW"], {
+  "set.lang": "語言"
+});

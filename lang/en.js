@@ -218,3 +218,11 @@ Z.I18N['en'] = {
   // 第 13 輪
   'toast.buyN': 'Absorbed {n} {name}',
 };
+
+Object.assign(Z.I18N["en"], {
+  "og.armor": "MeowWoof Armor Up"
+});
+
+Object.assign(Z.I18N["en"], {
+  "set.lang": "Language"
+});

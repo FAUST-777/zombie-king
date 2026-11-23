@@ -368,3 +368,11 @@ Z.I18N['zh-CN'] = {
  "res.cowWin": "乳牛牧场沦陷！你是真正的僵尸之王。",
  "toast.buyN": "吸收了 {n} 只{name}！"
 };
+
+Object.assign(Z.I18N["zh-CN"], {
+  "og.armor": "猫狗装盔甲"
+});
+
+Object.assign(Z.I18N["zh-CN"], {
+  "set.lang": "语言"
+});
