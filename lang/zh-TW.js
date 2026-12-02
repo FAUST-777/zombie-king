@@ -2,6 +2,7 @@
 // 改這個檔之後，跑 tools/make-zh-cn.sh 重新產生簡體中文
 window.Z = window.Z || {}; Z.I18N = Z.I18N || {};
 Z.I18N['zh-TW'] = {
+  'og.air': "浮空國度",
   'title': '殭屍之王',
   'top.flesh': '血肉', 'top.army': '軍團 {n} 隻', 'top.regen': '墓地 +1 行屍 {t}', 'toast.regen': '墓地爬出了 {n} 隻行屍！', 'top.lair': '巢穴整備', 'top.settings': '設定',
   'common.flesh': '{n} 血肉', 'common.delete': '刪除', 'common.close': '關閉', 'common.sep': '、',

@@ -1,6 +1,7 @@
 // 日本語
 window.Z = window.Z || {}; Z.I18N = Z.I18N || {};
 Z.I18N.ja = Object.assign({}, Z.I18N.en || {}, {
+  'og.air': "浮空王国",
   'title':'ゾンビキング','top.flesh':'肉','top.army':'軍団 {n}体','top.regen':'墓地 +1 ウォーカー {t}','toast.regen':'墓地からウォーカーが {n}体現れた！','top.lair':'巣の整備','top.settings':'設定',
   'common.flesh':'肉 {n}','common.delete':'削除','common.close':'閉じる','common.cancel':'キャンセル','common.sep':'、',
   'tab.lair':'巣の建設','tab.army':'ゾンビ軍団','tab.gacha':'召喚','tab.king':'ゾンビキング','tab.levels':'拠点攻撃',

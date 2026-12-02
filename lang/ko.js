@@ -1,6 +1,7 @@
 // 한국어
 window.Z = window.Z || {}; Z.I18N = Z.I18N || {};
 Z.I18N.ko = Object.assign({}, Z.I18N.en || {}, {
+  'og.air': "부유 왕국",
   'title':'좀비 킹','top.flesh':'살점','top.army':'군단 {n}마리','top.regen':'묘지 +1 워커 {t}','toast.regen':'묘지에서 워커 {n}마리가 기어 나왔다!','top.lair':'소굴 정비','top.settings':'설정',
   'common.flesh':'살점 {n}','common.delete':'삭제','common.close':'닫기','common.cancel':'취소','common.sep':'、',
   'tab.lair':'소굴 건설','tab.army':'좀비 군단','tab.gacha':'소환','tab.king':'좀비 킹','tab.levels':'거점 공격',

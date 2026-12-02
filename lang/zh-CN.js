@@ -1,6 +1,7 @@
 // 简体中文（由 tools/make-zh-cn.sh 从 zh-TW.js 自动转换，不要手改）
 window.Z = window.Z || {}; Z.I18N = Z.I18N || {};
 Z.I18N['zh-CN'] = {
+  'og.air': "浮空国度",
  "title": "僵尸之王",
  "top.flesh": "血肉",
  "top.army": "军团 {n} 只",

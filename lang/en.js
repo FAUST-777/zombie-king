@@ -1,6 +1,7 @@
 // English
 window.Z = window.Z || {}; Z.I18N = Z.I18N || {};
 Z.I18N['en'] = {
+  'og.air': "Floating Kingdom",
   'title': 'Zombie King',
   'top.flesh': 'Flesh', 'top.army': 'Horde {n}', 'top.regen': 'Grave +1 walker {t}', 'toast.regen': '{n} walker(s) crawled out of the graveyard!', 'top.lair': 'Lair', 'top.settings': 'Settings',
   'common.flesh': '{n} flesh', 'common.delete': 'Delete', 'common.close': 'Close', 'common.sep': ', ',
