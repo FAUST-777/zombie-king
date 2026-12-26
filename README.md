@@ -1,7 +1,7 @@
 > ## 🎮 [立即遊玩《殭屍之王》](https://zombie-king.vercel.app)
 >
-> **遊戲名稱：** 殭屍之王
-> **正式網址：** https://zombie-king.vercel.app
+> **遊戲名稱：** 殭屍之王<br>
+> **正式網址：** https://zombie-king.vercel.app<br>
 > **開發日期：** 2026-11-13 開始開發（最近更新 2026-12-02）
 
 # 殭屍之王 ZOMBIE KING
